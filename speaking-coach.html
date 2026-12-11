@@ -235,6 +235,7 @@ function load(){let o={};try{o=JSON.parse(LS.get('sc_cfg')||'{}')}catch(e){}
 let savedBVoice='';
 document.querySelectorAll('aside input,aside select,aside textarea').forEach(e=>e.addEventListener('change',save));
 $('#key').addEventListener('input',save);
+$('#key').addEventListener('blur',()=>cleanKey());
 
 function syncUI(){
  $('#rateVal').textContent=(+$('#rate').value).toFixed(1)+'×';
@@ -305,9 +306,17 @@ Fill the JSON fields:
 }
 const SCHEMA={type:'OBJECT',properties:{user_transcript:{type:'STRING'},input_language:{type:'STRING'},user_text_in_target:{type:'STRING'},reply_in_target:{type:'STRING'},reply_in_user_language:{type:'STRING'}},required:['user_transcript','input_language','user_text_in_target','reply_in_target','reply_in_user_language'],propertyOrdering:['user_transcript','input_language','user_text_in_target','reply_in_target','reply_in_user_language']};
 
+/* 清理金鑰：全形轉半形，移除空白、換行與看不見的字元 */
+function cleanKey(){
+ const raw=$('#key').value;
+ const k=raw.replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[^\x21-\x7E]/g,'');
+ if(k!==raw){$('#key').value=k;save()}
+ return k;
+}
 async function gemini(model,body){
- const key=$('#key').value.trim();
+ const key=cleanKey();
  if(!key)throw new Error('請先在左側填入 Gemini API Key');
+ if(!/^[A-Za-z0-9_\-]{20,}$/.test(key))throw new Error('API Key 格式不正確，請到 Google AI Studio 重新複製（通常以 AIza 開頭）');
  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(j.error?.message||('HTTP '+r.status));
