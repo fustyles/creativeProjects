@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>外語口說陪練</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 安靜、專注的練習室；IDEA: 雙語對照的會話手冊；LAYOUT: 左設定、右對話，手機上下堆疊 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6fb,#0e1424);--panel:light-dark(#ffffff,#161e33);--ink:light-dark(#141a2e,#e9edf7);
+--mute:light-dark(#5b6480,#9aa4c0);--line:light-dark(#dfe3ee,#28324d);--brand:light-dark(#1d3fb8,#7d9bff);
+--brandInk:#fff;--accent:light-dark(#e2483d,#ff7a6e);--soft:light-dark(#eaf0ff,#1c2747);--them:light-dark(#fff7ef,#2a2230)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--brand);color:var(--brandInk);padding:18px max(4vw,16px)}
+header h1{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.1}
+header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;padding:20px max(3vw,12px);max-width:1280px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+aside details{padding:0}
+aside summary{padding:14px 16px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+aside summary::after{content:"▾";color:var(--mute)}
+details:not([open]) summary::after{content:"▸"}
+.fields{padding:0 16px 16px;display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+input[type=text],input[type=password],select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+textarea{resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+.chk input{width:18px;height:18px;accent-color:var(--brand)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:5px 11px;font-size:13px}
+.chips button:hover{border-color:var(--brand);color:var(--brand)}
+.sec{font-size:12px;font-weight:700;color:var(--brand);margin-top:6px;border-top:1px solid var(--line);padding-top:12px}
+.hint{font-size:12px;color:var(--mute);margin:0}
+.hint a{color:var(--brand)}
+</style>
+<header>
+  <h1>外語口說陪練</h1>
+  <p>設定場景與對象，用說的或打字和 AI 角色對話；每句都有雙語對照，回覆可朗讀、可重播。</p>
+</header>
+<main>
+<aside class="card">
+ <details id="setBox" open>
+  <summary>對話設定</summary>
+  <div class="fields">
+   <label>Gemini API Key
+     <input type="password" id="key" placeholder="AIza…" autocomplete="off">
+   </label>
+   <label class="chk"><input type="checkbox" id="remember"> 在這台瀏覽器記住金鑰</label>
+   <p class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 取得金鑰。金鑰只會從你的瀏覽器直接送到 Google。</p>
+   <label>模型
+     <input type="text" id="model" list="models" value="gemini-2.5-flash">
+     <datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"><option value="gemini-2.5-pro"></datalist>
+   </label>
+
+   <div class="sec">情境</div>
+   <div class="chips" id="presets"></div>
+   <label>場景<textarea id="scene" rows="2" placeholder="例：在東京的拉麵店點餐"></textarea></label>
+   <label>對話對象<input type="text" id="role" placeholder="例：親切的店員"></label>
+   <div class="row">
+    <label>對象語言<select id="target"></select></label>
+    <label>我的母語<select id="native"></select></label>
+   </div>
+   <label>我的程度
+    <select id="level"><option value="beginner">初級：短句、常用字</option><option value="intermediate" selected>中級：自然日常語速</option><option value="advanced">高級：道地用語</option></select>
+   </label>
+
+   <div class="sec">語音</div>
+   <label class="chk"><input type="checkbox" id="voiceOn" checked> 以語音朗讀回覆</label>
+   <label class="chk"><input type="checkbox" id="userVoice"> 回覆前先朗讀我那句的外語翻譯</label>
+   <div class="row">
+    <label>朗讀引擎<select id="engine"><option value="browser">瀏覽器內建</option><option value="gemini">Gemini 語音（較自然）</option></select></label>
+    <label>播放次數<select id="repeat"><option>1</option><option>2</option><option>3</option></select></label>
+   </div>
+   <label id="bVoiceWrap">瀏覽器聲音<select id="bVoice"></select></label>
+   <label id="gVoiceWrap" hidden>Gemini 聲音<select id="gVoice"></select></label>
+   <label>語速 <span id="rateVal">1.0×</span><input type="range" id="rate" min="0.6" max="1.3" step="0.1" value="1"></label>
+
+   <div class="sec">語音輸入</div>
+   <div class="row">
+    <label>我說的語言<select id="micLang"><option value="native">母語</option><option value="target">對象語言</option></select></label>
+    <label>辨識方式<select id="sttMode"><option value="browser">瀏覽器辨識</option><option value="gemini">Gemini 辨識</option></select></label>
+   </div>
+   <label class="chk"><input type="checkbox" id="autoSend" checked> 說完自動送出</label>
+  </div>
+ </details>
+</aside>
+
+<style>
+#chat{display:flex;flex-direction:column;height:calc(100vh - 130px);min-height:520px}
+@media(max-width:860px){#chat{height:auto;min-height:70vh}}
+.bar{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar .t{font-weight:700;margin-right:auto}
+.ghost{border:1px solid var(--line);background:transparent;border-radius:9px;padding:7px 12px;font-size:14px;min-height:40px}
+.ghost:hover{border-color:var(--brand);color:var(--brand)}
+#log{flex:1;overflow-y:auto;padding:18px 14px;display:grid;align-content:start;gap:18px}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.turn{display:grid;gap:10px}
+.me{justify-self:end;max-width:88%;background:var(--soft);border-radius:14px 14px 4px 14px;padding:11px 14px}
+.them{justify-self:start;max-width:88%;background:var(--them);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:11px 14px}
+.me p,.them p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.me .a{font-weight:600}
+.me .b{color:var(--brand);margin-top:4px}
+.dash{border:0;border-top:2px dashed var(--line);margin:2px 0}
+.who{font-size:12px;color:var(--accent);font-weight:700;margin-bottom:4px}
+.them .c{color:var(--mute);font-size:15px}
+.them .d{font-size:18px;font-weight:600;margin-top:4px}
+.play{display:inline-flex;align-items:center;gap:6px;margin-top:8px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 12px;font-size:13px;min-height:36px}
+.play svg{width:16px;height:16px}
+.play.on{border-color:var(--accent);color:var(--accent)}
+.wait{color:var(--mute);font-style:italic}
+.err{color:var(--accent);font-size:14px}
+.me .play{background:var(--panel)}
+[hidden]{display:none!important}
+.dict{position:fixed;top:0;right:0;bottom:0;width:min(430px,100vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-10px 0 34px rgba(0,0,0,.18);z-index:20;display:flex;flex-direction:column}
+@media(max-width:600px){.dict{top:auto;height:78vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}}
+.dh{display:flex;gap:8px;padding:12px;border-bottom:1px solid var(--line);align-items:center}
+.dh form{flex:1;display:flex;gap:8px}
+.dh input{flex:1;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.dh form button{border:0;background:var(--brand);color:var(--brandInk);border-radius:9px;padding:0 14px;min-height:42px}
+#dBody{overflow-y:auto;padding:16px 18px 28px;flex:1}
+.hw{font-size:30px;font-weight:700;line-height:1.1;margin:0;overflow-wrap:anywhere}
+.ph{color:var(--mute);font-size:16px;margin:6px 0 0}
+.ctx{background:var(--soft);border-radius:10px;padding:10px 12px;margin:14px 0 4px}
+.ctx b{display:block;font-size:12px;color:var(--brand)}
+.dt{font-size:13px;font-weight:700;color:var(--mute);margin:18px 0 6px}
+.dict ol{margin:0;padding-left:22px}.dict li{margin:4px 0}
+.pos{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);border:1px solid currentColor;border-radius:6px;padding:0 6px;margin-right:6px}
+.ex{border-top:1px solid var(--line);padding:10px 0}
+.ex p{margin:0}.ex .s{font-weight:600}.ex .s2{color:var(--mute);font-size:15px;margin-top:2px}
+#lookBtn{position:fixed;z-index:25;background:var(--ink);color:var(--bg);border:0;border-radius:99px;padding:8px 16px;font-size:14px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+<section id="chat" class="card">
+ <div class="bar">
+  <span class="t" id="chatTitle">對話</span>
+  <button class="ghost" id="opener">請對方先開口</button>
+  <button class="ghost" id="copyBtn">複製對話</button>
+  <button class="ghost" id="clearBtn">清除</button>
+ </div>
+ <div id="log"><div class="empty" id="empty"><b>準備好開始了</b>填好左邊的設定，按麥克風說話或直接打字。<br>也可以按「請對方先開口」讓角色先打招呼。<br>對話中選取外語單字，就能查字典。</div></div>
+
+<style>
+.composer{border-top:1px solid var(--line);padding:12px 14px;display:grid;gap:8px}
+.inrow{display:flex;gap:8px;align-items:flex-end}
+.inrow textarea{flex:1;min-height:48px;max-height:160px}
+.ibtn{width:48px;height:48px;flex:none;border-radius:12px;border:0;display:grid;place-items:center}
+.ibtn svg{width:22px;height:22px}
+#micBtn{background:var(--soft);color:var(--brand)}
+#micBtn.rec{background:var(--accent);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 25%,transparent)}}
+#sendBtn{background:var(--brand);color:var(--brandInk)}
+#sendBtn:disabled{opacity:.5;cursor:default}
+.st{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);min-height:20px;flex-wrap:wrap}
+#stopBtn{border:0;background:none;color:var(--accent);font-size:13px;padding:0;font-weight:600}
+</style>
+ <div class="composer">
+  <div class="inrow">
+   <button class="ibtn" id="micBtn" title="語音輸入" aria-label="語音輸入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+   <textarea id="input" rows="1" placeholder="輸入想說的話（母語或對象語言皆可），Enter 送出、Shift+Enter 換行"></textarea>
+   <button class="ibtn" id="sendBtn" title="送出" aria-label="送出"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-2-7z"/></svg></button>
+  </div>
+  <div class="st"><span id="status"></span><button id="stopBtn" hidden>停止播放</button></div>
+ </div>
+</section>
+</main>
+
+<aside id="dict" class="dict" hidden aria-label="字典">
+ <div class="dh">
+  <form id="dForm"><input id="dIn" placeholder="輸入或選取要查的單字" autocomplete="off"><button>查詢</button></form>
+  <button class="ghost" id="dClose" aria-label="關閉字典">關閉</button>
+ </div>
+ <div id="dBody"></div>
+</aside>
+<button id="lookBtn" hidden>查詢</button>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const LANGS=[["en-US","英語（美國）","English"],["en-GB","英語（英國）","English (UK)"],["ja-JP","日語","Japanese"],["ko-KR","韓語","Korean"],["fr-FR","法語","French"],["de-DE","德語","German"],["es-ES","西班牙語","Spanish"],["it-IT","義大利語","Italian"],["pt-BR","葡萄牙語（巴西）","Brazilian Portuguese"],["vi-VN","越南語","Vietnamese"],["th-TH","泰語","Thai"],["id-ID","印尼語","Indonesian"],["ru-RU","俄語","Russian"],["zh-TW","中文（台灣繁體）","Traditional Chinese (Taiwan)"],["zh-CN","中文（簡體）","Simplified Chinese"]];
+const PRESETS=[["餐廳點餐","在餐廳點餐並詢問推薦菜色","餐廳服務生"],["飯店入住","在飯店櫃台辦理入住，詢問早餐與設施","飯店櫃台人員"],["機場報到","在機場櫃台辦理登機與托運行李","航空公司地勤"],["問路","在街上向路人詢問如何去車站","熱心的當地路人"],["看醫生","在診所描述身體不適的症狀","診所醫生"],["求職面試","應徵軟體公司的專案經理職位","面試官"],["商務閒聊","會議開始前與外國客戶閒聊","外國客戶"]];
+const GVOICES=["Kore","Puck","Charon","Fenrir","Aoede","Leda","Orus","Zephyr"];
+const opt=(v,t)=>`<option value="${v}">${t}</option>`;
+$('#target').innerHTML=LANGS.map(l=>opt(l[0],l[1])).join('');
+$('#native').innerHTML=LANGS.map(l=>opt(l[0],l[1])).join('');
+$('#gVoice').innerHTML=GVOICES.map(v=>opt(v,v)).join('');
+$('#target').value='en-US';$('#native').value='zh-TW';
+const langName=c=>(LANGS.find(l=>l[0]===c)||[c,c,c])[2];
+
+const pre=$('#presets');
+PRESETS.forEach(p=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];b.onclick=()=>{$('#scene').value=p[1];$('#role').value=p[2];save()};pre.appendChild(b)});
+
+/* ---------- 設定儲存 ---------- */
+const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','gVoice','rate','micLang','sttMode'];
+const CHECKS=['voiceOn','userVoice','autoSend','remember'];
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+function save(){const o={};FIELDS.forEach(f=>o[f]=$('#'+f).value);CHECKS.forEach(f=>o[f]=$('#'+f).checked);LS.set('sc_cfg',JSON.stringify(o));
+ if($('#remember').checked)LS.set('sc_key',$('#key').value);else LS.del('sc_key');syncUI()}
+function load(){let o={};try{o=JSON.parse(LS.get('sc_cfg')||'{}')}catch(e){}
+ FIELDS.forEach(f=>{if(o[f]!=null&&f!=='bVoice')$('#'+f).value=o[f]});CHECKS.forEach(f=>{if(o[f]!=null)$('#'+f).checked=o[f]});
+ const k=LS.get('sc_key');if(k){$('#key').value=k;$('#remember').checked=true}
+ savedBVoice=o.bVoice||'';
+ if(k&&$('#scene').value&&innerWidth<860)$('#setBox').open=false}
+let savedBVoice='';
+document.querySelectorAll('aside input,aside select,aside textarea').forEach(e=>e.addEventListener('change',save));
+$('#key').addEventListener('input',save);
+
+function syncUI(){
+ $('#rateVal').textContent=(+$('#rate').value).toFixed(1)+'×';
+ const g=$('#engine').value==='gemini';$('#gVoiceWrap').hidden=!g;$('#bVoiceWrap').hidden=g;
+ $('#chatTitle').textContent=($('#role').value||'對話對象')+'・'+LANGS.find(l=>l[0]===$('#target').value)[1];
+}
+
+/* ---------- 瀏覽器聲音清單 ---------- */
+function fillVoices(){
+ const t=$('#target').value,base=t.split('-')[0];
+ const vs=speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(base.toLowerCase()));
+ const cur=$('#bVoice').value||savedBVoice;
+ $('#bVoice').innerHTML=opt('','自動')+vs.map(v=>`<option value="${v.voiceURI.replace(/"/g,'&quot;')}">${(v.name+' ('+v.lang+')').replace(/</g,'&lt;')}</option>`).join('');
+ if([...$('#bVoice').options].some(o=>o.value===cur))$('#bVoice').value=cur;
+}
+if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices}
+$('#target').addEventListener('change',()=>{fillVoices();save()});
+
+/* ---------- 對話狀態 ---------- */
+let history=[],turns=[],busy=false;
+const log=$('#log');
+const status=t=>$('#status').textContent=t||'';
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+
+function playBtn(item){const b=el('button','play');b.type='button';b.innerHTML=SPK+'<span>播放</span>';b.onclick=()=>speak([item]);item.btn=b;return b}
+function tlP(cls,text){const p=el('p',cls+' tl',text);p.lang=$('#target').value;return p}
+function renderTurn(t){
+ if(!t.node){t.node=el('article','turn');log.appendChild(t.node)}
+ const n=t.node;n.innerHTML='';
+ if(!t.opening){
+  const me=el('div','me');
+  me.appendChild(el('p','a',t.user||'（語音訊息）'));
+  if(t.userT){me.appendChild(tlP('b',t.userT));t.ui=t.ui||{};t.ui.text=t.userT;me.appendChild(playBtn(t.ui))}
+  else me.appendChild(el('p','b wait',t.error?'':'翻譯中…'));
+  n.appendChild(me);n.appendChild(el('hr','dash'));
+ }
+ const th=el('div','them');
+ th.appendChild(el('div','who',$('#role').value||'對話對象'));
+ if(t.error){th.appendChild(el('p','err','發生錯誤：'+t.error))}
+ else if(!t.replyT){th.appendChild(el('p','wait','思考中…'))}
+ else{
+  th.appendChild(el('p','c',t.replyU));
+  th.appendChild(tlP('d',t.replyT));
+  t.ri=t.ri||{};t.ri.text=t.replyT;th.appendChild(playBtn(t.ri));
+ }
+ n.appendChild(th);
+ log.scrollTop=log.scrollHeight;
+}
+
+/* ---------- Gemini ---------- */
+function sysPrompt(){
+ const tg=langName($('#target').value),nt=langName($('#native').value);
+ const lv={beginner:'a beginner: use short, simple sentences and very common words',intermediate:'an intermediate learner: natural everyday speech',advanced:'an advanced learner: natural, idiomatic native speech'}[$('#level').value];
+ return `You are a conversation partner in a spoken language-practice role-play.
+Scene: ${$('#scene').value||'a casual everyday conversation'}
+Your role: ${$('#role').value||'a friendly local person'}
+Target language: ${tg} (${$('#target').value}). The learner is ${lv}. The learner's native language is ${nt}.
+Rules:
+- Stay in character. reply_in_target must be ONLY in ${tg}, 1-3 short sentences that sound natural when spoken aloud. No markdown, emojis, romanization or stage directions. Keep the conversation going, e.g. with a question.
+- The learner may write or speak in any language; understand it and answer in ${tg}.
+Fill the JSON fields:
+- user_transcript: exactly what the learner said or typed. For an audio message, transcribe it verbatim in the language spoken.
+- input_language: BCP-47 code of the learner's message language.
+- user_text_in_target: a natural ${tg} rendering of the learner's message. If it was already in ${tg}, give a corrected, natural version (identical if already correct).
+- reply_in_target: your in-character reply.
+- reply_in_user_language: a faithful translation of reply_in_target into the language of the learner's message; if that language is ${tg}, translate into ${nt} instead.`;
+}
+const SCHEMA={type:'OBJECT',properties:{user_transcript:{type:'STRING'},input_language:{type:'STRING'},user_text_in_target:{type:'STRING'},reply_in_target:{type:'STRING'},reply_in_user_language:{type:'STRING'}},required:['user_transcript','input_language','user_text_in_target','reply_in_target','reply_in_user_language'],propertyOrdering:['user_transcript','input_language','user_text_in_target','reply_in_target','reply_in_user_language']};
+
+async function gemini(model,body){
+ const key=$('#key').value.trim();
+ if(!key)throw new Error('請先在左側填入 Gemini API Key');
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error?.message||('HTTP '+r.status));
+ const parts=j.candidates?.[0]?.content?.parts||[];
+ if(!parts.length)throw new Error('模型沒有回傳內容'+(j.promptFeedback?.blockReason?'（'+j.promptFeedback.blockReason+'）':''));
+ return parts;
+}
+
+async function send({text,audio,opening}){
+ if(busy)return;
+ if(!$('#key').value.trim()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return}
+ busy=true;$('#sendBtn').disabled=true;stopAudio();
+ $('#empty')?.remove();
+ const t={user:text||'',opening:!!opening};turns.push(t);
+ let parts;
+ if(opening)parts=[{text:`(Not a learner message. Open the conversation in character with a natural first line. Set user_transcript and user_text_in_target to empty strings, input_language to "${$('#native').value}", and translate the reply into ${langName($('#native').value)}.)`}];
+ else if(audio)parts=[{inlineData:{mimeType:'audio/wav',data:audio}},{text:'(Learner audio message. Transcribe it into user_transcript, then respond.)'}];
+ else parts=[{text}];
+ history.push({role:'user',parts});
+ renderTurn(t);status('等待回覆…');
+ try{
+  const out=await gemini($('#model').value.trim()||'gemini-2.5-flash',{systemInstruction:{parts:[{text:sysPrompt()}]},contents:history,generationConfig:{responseMimeType:'application/json',responseSchema:SCHEMA,temperature:0.8}});
+  let raw=out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,'');
+  const o=JSON.parse(raw);
+  if(audio)history[history.length-1]={role:'user',parts:[{text:o.user_transcript||''}]};
+  history.push({role:'model',parts:[{text:JSON.stringify(o)}]});
+  if(!opening){t.user=o.user_transcript||text||'';t.userT=o.user_text_in_target}
+  t.replyT=o.reply_in_target;t.replyU=o.reply_in_user_language;t.data=o;
+  renderTurn(t);status('');
+  if($('#voiceOn').checked){const q=[];if($('#userVoice').checked&&t.ui)q.push(t.ui);q.push(t.ri);speak(q)}
+ }catch(e){
+  history.pop();t.error=e.message;renderTurn(t);status('');
+  if(text&&!opening&&!$('#input').value)$('#input').value=text;
+ }finally{busy=false;$('#sendBtn').disabled=false}
+}
+
+/* ---------- 朗讀 ---------- */
+let playId=0,curAudio=null,playing=null;
+function stopAudio(){playId++;try{speechSynthesis.cancel()}catch(e){}if(curAudio){curAudio.pause();curAudio=null}setPlaying(null)}
+function setPlaying(t){if(playing?.btn){playing.btn.classList.remove('on');playing.btn.querySelector('span').textContent='播放'}playing=t;
+ if(t?.btn){t.btn.classList.add('on');t.btn.querySelector('span').textContent='播放中'}$('#stopBtn').hidden=!t}
+$('#stopBtn').onclick=stopAudio;
+
+function sayBrowser(text,id){
+ return new Promise(res=>{
+  const chunks=text.match(/[^.!?。！？]+[.!?。！？]*\s*/g)||[text];
+  const v=speechSynthesis.getVoices().find(x=>x.voiceURI===$('#bVoice').value);
+  let left=chunks.length;
+  chunks.forEach(c=>{const u=new SpeechSynthesisUtterance(c.trim());u.lang=$('#target').value;if(v)u.voice=v;u.rate=+$('#rate').value;
+   u.onend=u.onerror=()=>{if(--left<=0||id!==playId)res()};speechSynthesis.speak(u)});
+ });
+}
+function playUrl(url,id){return new Promise((res,rej)=>{if(id!==playId)return res();const a=new Audio(url);a.playbackRate=+$('#rate').value;curAudio=a;a.onended=()=>res();a.onerror=()=>rej(new Error('音訊播放失敗'));a.play().catch(rej)})}
+
+async function geminiTTS(it){
+ const key=$('#target').value+'|'+$('#gVoice').value+'|'+it.text;
+ if(it.audio&&it.audioKey===key)return it.audio;
+ status('產生語音中…');
+ const parts=await gemini('gemini-2.5-flash-preview-tts',{contents:[{parts:[{text:it.text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$('#gVoice').value}}}}});
+ const p=parts.find(x=>x.inlineData);if(!p)throw new Error('沒有取得語音');
+ const rate=+(p.inlineData.mimeType.match(/rate=(\d+)/)||[0,24000])[1];
+ const bin=Uint8Array.from(atob(p.inlineData.data),c=>c.charCodeAt(0));
+ if(it.audio)URL.revokeObjectURL(it.audio);
+ it.audio=URL.createObjectURL(wav(bin,rate));it.audioKey=key;status('');return it.audio;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* items：[{text, btn}]，依序播放，每句依「播放次數」重複 */
+async function speak(items){
+ stopAudio();const id=playId;const n=+$('#repeat').value;
+ try{
+  for(const it of items){
+   if(id!==playId||!it?.text)continue;setPlaying(it);
+   if($('#engine').value==='gemini'){const url=await geminiTTS(it);for(let i=0;i<n&&id===playId;i++){await playUrl(url,id);if(i<n-1)await sleep(700)}}
+   else{if(!('speechSynthesis' in window))throw new Error('此瀏覽器不支援語音朗讀');for(let i=0;i<n&&id===playId;i++){await sayBrowser(it.text,id);if(i<n-1)await sleep(700)}}
+   if(id===playId)await sleep(400);
+  }
+ }catch(e){status('朗讀失敗：'+e.message)}
+ if(id===playId)setPlaying(null);
+}
+
+/* ---------- 字典 ---------- */
+const dict=$('#dict'),dBody=$('#dBody'),lookBtn=$('#lookBtn'),dCache=new Map();
+let pick={word:'',ctx:''};
+const DSCHEMA={type:'OBJECT',properties:{headword:{type:'STRING'},phonetic:{type:'STRING'},contextual_meaning:{type:'STRING'},
+ senses:{type:'ARRAY',items:{type:'OBJECT',properties:{part_of_speech:{type:'STRING'},definition:{type:'STRING'}},required:['part_of_speech','definition']}},
+ examples:{type:'ARRAY',items:{type:'OBJECT',properties:{sentence:{type:'STRING'},translation:{type:'STRING'}},required:['sentence','translation']}},
+ notes:{type:'STRING'}},required:['headword','phonetic','contextual_meaning','senses','examples','notes'],
+ propertyOrdering:['headword','phonetic','contextual_meaning','senses','examples','notes']};
+
+function checkSel(){
+ const s=getSelection(),txt=(s&&s.rangeCount?s.toString():'').trim().replace(/\s+/g,' ');
+ const node=s?.anchorNode,e=node&&(node.nodeType===3?node.parentElement:node),tl=e?.closest?.('.tl');
+ if(!txt||txt.length>80||!tl||!(log.contains(tl)||dict.contains(tl))){lookBtn.hidden=true;return}
+ pick={word:txt,ctx:tl.textContent};
+ const r=s.getRangeAt(0).getBoundingClientRect();
+ lookBtn.textContent='查詢「'+(txt.length>24?txt.slice(0,24)+'…':txt)+'」';lookBtn.hidden=false;
+ const w=lookBtn.offsetWidth;
+ lookBtn.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';
+ lookBtn.style.top=Math.min(innerHeight-52,r.bottom+10)+'px';
+}
+let selT;document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTimeout(checkSel,180)});
+log.addEventListener('scroll',()=>{lookBtn.hidden=true});
+lookBtn.addEventListener('mousedown',e=>e.preventDefault());
+lookBtn.onclick=()=>{lookBtn.hidden=true;lookup(pick.word,pick.ctx)};
+$('#dClose').onclick=()=>{dict.hidden=true};
+$('#dForm').onsubmit=e=>{e.preventDefault();const w=$('#dIn').value.trim();if(w)lookup(w,'')};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dict.hidden=true});
+
+async function lookup(word,ctx){
+ dict.hidden=false;$('#dIn').value=word;
+ const tg=langName($('#target').value),nt=langName($('#native').value),ck=[word,ctx,tg,nt].join('|');
+ if(dCache.has(ck))return renderDict(dCache.get(ck));
+ dBody.innerHTML='';dBody.appendChild(el('p','wait','查詢中…'));
+ if(!$('#key').value.trim()){dBody.innerHTML='';dBody.appendChild(el('p','err','請先在左側填入 Gemini API Key'));return}
+ const prompt=`You are a learner's bilingual dictionary. Target language: ${tg}. Write every explanation in ${nt}.
+Look up: "${word}"
+Context sentence (may be empty): "${ctx}"
+- headword: the dictionary form in ${tg} (if the selection is an inflected form or a phrase, give its base form or the phrase).
+- phonetic: for English and other European languages give IPA in slashes (English: US pronunciation); Japanese: kana reading + romaji; Chinese: pinyin with tone marks; Korean: revised romanization; other languages: a common romanization or IPA.
+- contextual_meaning: what it means in the context sentence, in ${nt}; empty string if there is no context.
+- senses: up to 4 common senses; part_of_speech and definition written in ${nt}.
+- examples: 3 short, natural ${tg} example sentences with ${nt} translations.
+- notes: brief usage tips, collocations, synonyms or inflection info in ${nt}; may be empty.`;
+ try{
+  const out=await gemini($('#model').value.trim()||'gemini-2.5-flash',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:DSCHEMA,temperature:0.3}});
+  const o=JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
+  dCache.set(ck,o);if($('#dIn').value===word)renderDict(o);
+ }catch(e){dBody.innerHTML='';dBody.appendChild(el('p','err','查詢失敗：'+e.message))}
+}
+function renderDict(o){
+ dBody.innerHTML='';const lang=$('#target').value;
+ const hw=el('h3','hw tl',o.headword);hw.lang=lang;dBody.appendChild(hw);
+ if(o.phonetic)dBody.appendChild(el('p','ph',o.phonetic));
+ dBody.appendChild(playBtn({text:o.headword}));
+ if(o.contextual_meaning){const c=el('div','ctx');c.appendChild(el('b',null,'在這句中的意思'));c.appendChild(el('span',null,o.contextual_meaning));dBody.appendChild(c)}
+ if(o.senses?.length){dBody.appendChild(el('div','dt','解釋'));const ol=el('ol');
+  o.senses.forEach(s=>{const li=el('li');if(s.part_of_speech)li.appendChild(el('span','pos',s.part_of_speech));li.appendChild(document.createTextNode(s.definition));ol.appendChild(li)});dBody.appendChild(ol)}
+ if(o.examples?.length){dBody.appendChild(el('div','dt','例句'));
+  o.examples.forEach(x=>{const d=el('div','ex');const s=el('p','s tl',x.sentence);s.lang=lang;d.appendChild(s);d.appendChild(el('p','s2',x.translation));d.appendChild(playBtn({text:x.sentence}));dBody.appendChild(d)})}
+ if(o.notes){dBody.appendChild(el('div','dt','補充'));dBody.appendChild(el('p',null,o.notes))}
+ dBody.scrollTop=0;
+}
+
+/* ---------- WAV 工具 ---------- */
+function wav(pcm,rate){
+ const b=new ArrayBuffer(44+pcm.length),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+ w(0,'RIFF');v.setUint32(4,36+pcm.length,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.length,true);
+ new Uint8Array(b,44).set(pcm);return new Blob([b],{type:'audio/wav'});
+}
+function b64(buf){let s='',u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+
+/* ---------- 語音輸入 ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,recording=false,mediaRec=null,chunks=[];
+function micLang(){return $('#micLang').value==='target'?$('#target').value:$('#native').value}
+function setRec(on){recording=on;$('#micBtn').classList.toggle('rec',on);status(on?'聆聽中…再按一次結束':'')}
+
+async function micClick(){
+ if(busy)return;
+ if(recording){rec?.stop();if(mediaRec&&mediaRec.state!=='inactive')mediaRec.stop();return}
+ stopAudio();
+ const mode=$('#sttMode').value==='browser'&&SR?'browser':'gemini';
+ if($('#sttMode').value==='browser'&&!SR)status('此瀏覽器不支援內建辨識，改用 Gemini 辨識');
+ if(mode==='browser'){
+  rec=new SR();rec.lang=micLang();rec.interimResults=true;rec.continuous=true;
+  const before=$('#input').value?$('#input').value.trim()+' ':'';let finalTxt='';
+  rec.onresult=e=>{let interim='';finalTxt='';for(const r of e.results){if(r.isFinal)finalTxt+=r[0].transcript;else interim+=r[0].transcript}$('#input').value=before+finalTxt+interim};
+  rec.onerror=e=>{status('語音辨識錯誤：'+(e.error==='not-allowed'?'麥克風權限被拒絕':e.error))};
+  rec.onend=()=>{const was=recording;setRec(false);rec=null;if(was&&$('#autoSend').checked&&$('#input').value.trim())submit()};
+  try{rec.start();setRec(true)}catch(e){status('無法啟動辨識：'+e.message)}
+ }else{
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   mediaRec=new MediaRecorder(stream);chunks=[];
+   mediaRec.ondataavailable=e=>chunks.push(e.data);
+   mediaRec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());setRec(false);status('處理錄音…');
+    try{const blob=new Blob(chunks);const data=await toWav16k(await blob.arrayBuffer());status('');send({audio:data})}
+    catch(e){status('錄音處理失敗：'+e.message)}};
+   mediaRec.start();setRec(true);
+  }catch(e){status('無法使用麥克風：'+e.message)}
+ }
+}
+async function toWav16k(buf){
+ const ctx=new (window.AudioContext||window.webkitAudioContext)();
+ const ab=await ctx.decodeAudioData(buf);ctx.close();
+ const len=Math.ceil(ab.duration*16000),off=new OfflineAudioContext(1,len,16000);
+ const src=off.createBufferSource();src.buffer=ab;src.connect(off.destination);src.start();
+ const f=(await off.startRendering()).getChannelData(0),pcm=new Int16Array(f.length);
+ for(let i=0;i<f.length;i++){const s=Math.max(-1,Math.min(1,f[i]));pcm[i]=s<0?s*32768:s*32767}
+ return b64(await wav(new Uint8Array(pcm.buffer),16000).arrayBuffer());
+}
+$('#micBtn').onclick=micClick;
+
+/* ---------- 送出與工具列 ---------- */
+function submit(){const v=$('#input').value.trim();if(!v||busy)return;$('#input').value='';send({text:v})}
+$('#sendBtn').onclick=submit;
+$('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}});
+$('#opener').onclick=()=>send({opening:true});
+$('#clearBtn').onclick=()=>{stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>i?.audio&&URL.revokeObjectURL(i.audio)));turns=[];
+ log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>'};
+$('#copyBtn').onclick=async()=>{
+ const role=$('#role').value||'對方';
+ const txt=turns.filter(t=>t.replyT).map(t=>(t.opening?'':`我：${t.user}\n　　${t.userT}\n--------------------------------------------------\n`)+`${role}：${t.replyU}\n　　${t.replyT}`).join('\n\n');
+ try{await navigator.clipboard.writeText(txt);status('已複製對話')}catch(e){status('無法存取剪貼簿')}
+};
+
+load();syncUI();if('speechSynthesis' in window)fillVoices();
+if(!SR&&$('#sttMode').value==='browser')$('#sttMode').value='gemini';
+}
+</script>
+</body>
+</html>
