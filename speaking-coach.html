@@ -125,6 +125,24 @@ textarea{resize:vertical}
 .wait{color:var(--mute);font-style:italic}
 .err{color:var(--accent);font-size:14px}
 .me .play{background:var(--panel)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.acts .play{margin-top:0}
+.play.recing{background:var(--accent);border-color:var(--accent);color:#fff}
+.fb{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+.fbTop{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.score{font-size:40px;font-weight:700;line-height:1;font-family:Inter,sans-serif}
+.score small{font-size:14px;color:var(--mute);font-weight:500}
+.score.good{color:light-dark(#178a4c,#5fd394)}.score.mid{color:var(--brand)}.score.low{color:var(--accent)}
+.meters{flex:1;display:grid;gap:5px;min-width:170px}
+.mt{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.2em;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.mt i{height:7px;border-radius:9px;background:var(--line);overflow:hidden}.mt i b{display:block;height:100%;background:var(--brand);border-radius:9px}
+.mt span{text-align:right;color:var(--ink)}
+.fb h5{margin:12px 0 4px;font-size:12px;color:var(--mute)}
+.fb p{margin:0}
+.ref mark{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;border-radius:4px;padding:0 2px;text-decoration:underline wavy var(--accent);text-underline-offset:3px}
+.fb ul{margin:0;padding-left:18px}.fb li{margin:6px 0}
+.tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--accent);border-radius:5px;padding:0 6px;margin-right:6px;vertical-align:1px}
+.fbSum{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-weight:500}
+.fb .acts{margin-top:10px}
 [hidden]{display:none!important}
 .dict{position:fixed;top:0;right:0;bottom:0;width:min(430px,100vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-10px 0 34px rgba(0,0,0,.18);z-index:20;display:flex;flex-direction:column}
 @media(max-width:600px){.dict{top:auto;height:78vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}}
@@ -250,7 +268,7 @@ function renderTurn(t){
  if(!t.opening){
   const me=el('div','me');
   me.appendChild(el('p','a',t.user||'（語音訊息）'));
-  if(t.userT){me.appendChild(tlP('b',t.userT));t.ui=t.ui||{};t.ui.text=t.userT;me.appendChild(playBtn(t.ui))}
+  if(t.userT){me.appendChild(tlP('b',t.userT));t.ui=t.ui||{};t.ui.text=t.userT;me.appendChild(actions(t.ui))}
   else me.appendChild(el('p','b wait',t.error?'':'翻譯中…'));
   n.appendChild(me);n.appendChild(el('hr','dash'));
  }
@@ -261,7 +279,7 @@ function renderTurn(t){
  else{
   th.appendChild(el('p','c',t.replyU));
   th.appendChild(tlP('d',t.replyT));
-  t.ri=t.ri||{};t.ri.text=t.replyT;th.appendChild(playBtn(t.ri));
+  t.ri=t.ri||{};t.ri.text=t.replyT;th.appendChild(actions(t.ri));
  }
  n.appendChild(th);
  log.scrollTop=log.scrollHeight;
@@ -428,9 +446,104 @@ function renderDict(o){
  if(o.senses?.length){dBody.appendChild(el('div','dt','解釋'));const ol=el('ol');
   o.senses.forEach(s=>{const li=el('li');if(s.part_of_speech)li.appendChild(el('span','pos',s.part_of_speech));li.appendChild(document.createTextNode(s.definition));ol.appendChild(li)});dBody.appendChild(ol)}
  if(o.examples?.length){dBody.appendChild(el('div','dt','例句'));
-  o.examples.forEach(x=>{const d=el('div','ex');const s=el('p','s tl',x.sentence);s.lang=lang;d.appendChild(s);d.appendChild(el('p','s2',x.translation));d.appendChild(playBtn({text:x.sentence}));dBody.appendChild(d)})}
+  o.examples.forEach(x=>{const d=el('div','ex');const s=el('p','s tl',x.sentence);s.lang=lang;d.appendChild(s);d.appendChild(el('p','s2',x.translation));x.it=x.it||{text:x.sentence};d.appendChild(actions(x.it));dBody.appendChild(d)})}
  if(o.notes){dBody.appendChild(el('div','dt','補充'));dBody.appendChild(el('p',null,o.notes))}
  dBody.scrollTop=0;
+}
+
+/* ---------- 跟讀與發音回饋 ---------- */
+const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const ISSUE={mispronounced:'發音錯誤',unclear:'咬字不清',omitted:'漏念',added:'多念',stress:'重音錯誤',intonation:'語調',rhythm:'節奏/連音'};
+const FSCHEMA={type:'OBJECT',properties:{heard:{type:'STRING'},score:{type:'INTEGER'},accuracy:{type:'INTEGER'},fluency:{type:'INTEGER'},intonation:{type:'INTEGER'},
+ issues:{type:'ARRAY',items:{type:'OBJECT',properties:{word:{type:'STRING'},type:{type:'STRING',enum:Object.keys(ISSUE)},heard:{type:'STRING'},tip:{type:'STRING'}},required:['word','type','heard','tip']}},
+ intonation_feedback:{type:'STRING'},summary:{type:'STRING'}},
+ required:['heard','score','accuracy','fluency','intonation','issues','intonation_feedback','summary'],
+ propertyOrdering:['heard','score','accuracy','fluency','intonation','issues','intonation_feedback','summary']};
+let prac=null; // {item, mr, stream, timer}
+
+/* 播放鈕＋跟讀鈕＋回饋區 */
+function actions(item){
+ const wrap=el('div');const row=el('div','acts');
+ row.appendChild(playBtn(item));
+ const r=el('button','play');r.type='button';r.innerHTML=MIC+'<span>跟讀</span>';r.onclick=()=>practice(item);item.rbtn=r;
+ if(prac?.item===item){r.classList.add('recing');r.querySelector('span').textContent='錄音中，按此結束'}
+ row.appendChild(r);wrap.appendChild(row);
+ item.fbNode=el('div');wrap.appendChild(item.fbNode);renderFb(item);
+ return wrap;
+}
+function setRecBtn(item,state){const b=item.rbtn;if(!b)return;b.classList.toggle('recing',state==='rec');b.disabled=state==='busy';
+ b.querySelector('span').textContent=state==='rec'?'錄音中，按此結束':state==='busy'?'評分中…':'跟讀'}
+
+async function practice(item){
+ if(prac){const same=prac.item===item;stopPractice();if(same)return}
+ if(busy||recording)return;
+ if(!$('#key').value.trim()){status('請先填入 Gemini API Key');return}
+ stopAudio();
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const mr=new MediaRecorder(stream),ch=[];
+  prac={item,mr,stream,timer:setTimeout(stopPractice,30000)};
+  mr.ondataavailable=e=>ch.push(e.data);
+  mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());setRecBtn(item,'busy');status('分析發音中…');
+   try{const blob=new Blob(ch,{type:mr.mimeType});
+    if(item.recUrl)URL.revokeObjectURL(item.recUrl);item.recUrl=URL.createObjectURL(blob);
+    const data=await toWav16k(await blob.arrayBuffer());
+    item.fb=await assess(item.text,data);item.fbErr='';
+   }catch(e){item.fbErr=e.message}
+   setRecBtn(item,'');status('');renderFb(item);
+  };
+  mr.start();setRecBtn(item,'rec');status('請朗讀這句，念完按「錄音中，按此結束」（最長 30 秒）');
+ }catch(e){prac=null;status('無法使用麥克風：'+e.message)}
+}
+function stopPractice(){if(!prac)return;clearTimeout(prac.timer);const p=prac;prac=null;if(p.mr.state!=='inactive')p.mr.stop()}
+
+async function assess(text,audio){
+ const tg=langName($('#target').value),nt=langName($('#native').value);
+ const prompt=`You are a strict but encouraging ${tg} pronunciation coach. The learner (native language: ${nt}) read this reference text aloud:
+"${text}"
+Listen to the audio carefully and judge what was ACTUALLY pronounced. Do not assume it was correct and do not be lenient. Write all feedback in ${nt}.
+- heard: verbatim transcription of what you actually heard, in ${tg}, keeping the learner's mistakes.
+- score: overall 0-100. accuracy (sounds), fluency (smoothness, pauses), intonation (stress, pitch, rhythm): 0-100 each.
+- issues: one entry per problem word or phrase, in reading order. word = the word exactly as written in the reference text; type = mispronounced | unclear | omitted | added | stress | intonation | rhythm; heard = how it sounded (may be empty); tip = how to fix it in ${nt}, with the correct pronunciation (IPA for European languages, kana for Japanese, pinyin for Chinese) and mouth/tongue advice where useful. Empty array if it was very good.
+- intonation_feedback: comment on the sentence's intonation, stress and rhythm in ${nt}.
+- summary: 1-2 encouraging sentences in ${nt} naming the most important thing to practise next.
+If the audio is silent, too noisy, or unrelated to the text, say so in summary and give score 0.`;
+ const out=await gemini($('#model').value.trim()||'gemini-2.5-flash',{contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:audio}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:FSCHEMA,temperature:0.2}});
+ return JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
+}
+
+function markRef(text,issues){
+ const p=el('p','ref tl');p.lang=$('#target').value;
+ const words=[...new Set((issues||[]).map(i=>i.word).filter(w=>w&&w.trim()))].sort((a,b)=>b.length-a.length);
+ if(!words.length){p.textContent=text;return p}
+ const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),bound=/^[\p{L}\p{N}]/u;
+ const re=new RegExp(words.map(w=>bound.test(w)&&/[a-zA-ZÀ-ÿ]/.test(w)?'(?<![\\p{L}])'+esc(w)+'(?![\\p{L}])':esc(w)).join('|'),'giu');
+ let last=0,m;
+ while((m=re.exec(text))){if(!m[0])break;p.appendChild(document.createTextNode(text.slice(last,m.index)));p.appendChild(el('mark',null,m[0]));last=m.index+m[0].length}
+ p.appendChild(document.createTextNode(text.slice(last)));return p;
+}
+function renderFb(item){
+ const box=item.fbNode;if(!box)return;box.innerHTML='';
+ if(item.fbErr){box.appendChild(el('p','err','發音分析失敗：'+item.fbErr));return}
+ const f=item.fb;if(!f)return;
+ const c=el('div','fb');
+ const top=el('div','fbTop');
+ const sc=el('div','score '+(f.score>=85?'good':f.score>=60?'mid':'low'));sc.textContent=f.score;sc.appendChild(el('small',null,' / 100'));top.appendChild(sc);
+ const ms=el('div','meters');
+ [['準確',f.accuracy],['流暢',f.fluency],['語調',f.intonation]].forEach(([k,v])=>{const r=el('div','mt');r.appendChild(el('span',null,k));r.firstChild.style.textAlign='left';r.firstChild.style.color='var(--mute)';
+  const i=el('i');const b=el('b');b.style.width=Math.max(0,Math.min(100,+v||0))+'%';i.appendChild(b);r.appendChild(i);r.appendChild(el('span',null,String(v??'')));ms.appendChild(r)});
+ top.appendChild(ms);c.appendChild(top);
+ c.appendChild(el('h5',null,'原句（標示需要加強的地方）'));c.appendChild(markRef(item.text,f.issues));
+ c.appendChild(el('h5',null,'AI 聽到的內容'));const h=el('p',null,f.heard||'（沒有聽到內容）');h.lang=$('#target').value;c.appendChild(h);
+ if(f.issues?.length){c.appendChild(el('h5',null,'問題與建議'));const ul=el('ul');
+  f.issues.forEach(i=>{const li=el('li');li.appendChild(el('span','tag',ISSUE[i.type]||i.type));const w=el('b',null,i.word);w.lang=$('#target').value;li.appendChild(w);
+   if(i.heard)li.appendChild(document.createTextNode('（聽起來像：'+i.heard+'）'));li.appendChild(el('div',null,i.tip));ul.appendChild(li)});c.appendChild(ul)}
+ if(f.intonation_feedback){c.appendChild(el('h5',null,'語調與節奏'));c.appendChild(el('p',null,f.intonation_feedback))}
+ if(f.summary)c.appendChild(el('p','fbSum',f.summary));
+ const row=el('div','acts');
+ if(item.recUrl){const b=el('button','play');b.type='button';b.innerHTML=SPK+'<span>聽我的錄音</span>';b.onclick=()=>{stopAudio();const a=new Audio(item.recUrl);curAudio=a;a.play().catch(()=>{})};row.appendChild(b)}
+ const x=el('button','play');x.type='button';x.innerHTML='<span>收起回饋</span>';x.onclick=()=>{item.fb=null;renderFb(item)};row.appendChild(x);
+ c.appendChild(row);box.appendChild(c);
 }
 
 /* ---------- WAV 工具 ---------- */
@@ -450,6 +563,7 @@ function setRec(on){recording=on;$('#micBtn').classList.toggle('rec',on);status(
 
 async function micClick(){
  if(busy)return;
+ if(prac)stopPractice();
  if(recording){rec?.stop();if(mediaRec&&mediaRec.state!=='inactive')mediaRec.stop();return}
  stopAudio();
  const mode=$('#sttMode').value==='browser'&&SR?'browser':'gemini';
@@ -489,7 +603,7 @@ function submit(){const v=$('#input').value.trim();if(!v||busy)return;$('#input'
 $('#sendBtn').onclick=submit;
 $('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}});
 $('#opener').onclick=()=>send({opening:true});
-$('#clearBtn').onclick=()=>{stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>i?.audio&&URL.revokeObjectURL(i.audio)));turns=[];
+$('#clearBtn').onclick=()=>{stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));turns=[];
  log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>'};
 $('#copyBtn').onclick=async()=>{
  const role=$('#role').value||'對方';
