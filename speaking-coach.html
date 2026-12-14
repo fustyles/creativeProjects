@@ -342,8 +342,13 @@ async function gemini(model,body){
  const key=cleanKey();
  if(!key)throw new Error('請先在左側填入 Gemini API Key');
  let r;
- try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
- catch(e){throw new Error(/ISO-8859|headers/i.test(e.message)?'API Key 含有無法使用的字元，請重新複製貼上':'無法連線到 Gemini：'+e.message)}
+ const req=()=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+ try{r=await req()}
+ catch(e){
+  if(/ISO-8859|headers/i.test(e.message))throw new Error('API Key 含有無法使用的字元，請重新複製貼上');
+  await new Promise(res=>setTimeout(res,1500));
+  try{r=await req()}catch(e2){throw new Error('無法連線到 Gemini（已自動重試一次）。可能是網路不穩、瀏覽器擴充功能（如廣告阻擋）攔截，請稍後再按一次。原始訊息：'+e2.message)}
+ }
  const j=await r.json().catch(()=>({}));
  if(!r.ok){const m=j.error?.message||('HTTP '+r.status);
   if(/no longer available|not found|is not supported/i.test(m))throw new Error(`模型「${model}」目前無法使用，請在左側「模型」改選較新的模型（例如 gemini-3.5-flash-lite）。原始訊息：${m}`);
@@ -358,9 +363,10 @@ async function send({text,audio,opening,helped}){
  if(!$('#key').value.trim()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return}
  busy=true;$('#sendBtn').disabled=true;stopAudio();
  $('#empty')?.remove();
- const t={user:text||'',opening:!!opening,helped:!!helped};turns.push(t);
+ const t={user:text||'',opening:!!opening,helped:!!helped};turns.push(t);syncOpener();
  let parts;
- if(opening)parts=[{text:`(Not a learner message. Open the conversation in character with a natural first line. Set user_transcript and user_text_in_target to empty strings, input_language to "${$('#native').value}", and translate the reply into ${langName($('#native').value)}.)`}];
+ const cont=opening&&history.length>0;
+ if(opening)parts=[{text:`(Not a learner message. ${cont?'The learner has paused and said nothing new. Continue the conversation in character with your next natural line: follow up, or move the scene to its next step.':'Open the conversation in character with a natural first line.'} Set user_transcript and user_text_in_target to empty strings, input_language to "${$('#native').value}", and translate the reply into ${langName($('#native').value)}.)`}];
  else if(audio)parts=[{inlineData:{mimeType:'audio/wav',data:audio}},{text:'(Learner audio message. Transcribe it into user_transcript, then respond.)'}];
  else parts=[{text}];
  history.push({role:'user',parts});
@@ -376,7 +382,7 @@ async function send({text,audio,opening,helped}){
   renderTurn(t);status('');
   if($('#voiceOn').checked){const q=[];if($('#userVoice').checked&&t.ui)q.push(t.ui);q.push(t.ri);speak(q)}
  }catch(e){
-  history.pop();t.error=e.message;renderTurn(t);status('');
+  history.pop();t.error=e.message;turns.splice(turns.indexOf(t),1);syncOpener();renderTurn(t);status('');
   if(text&&!opening&&!$('#input').value)$('#input').value=text;
  }finally{busy=false;$('#sendBtn').disabled=false}
 }
@@ -664,6 +670,7 @@ function submit(){const v=$('#input').value.trim();if(!v||busy)return;$('#input'
 $('#sendBtn').onclick=submit;
 $('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}});
 $('#opener').onclick=()=>send({opening:true});
+function syncOpener(){$('#opener').textContent=turns.length?'請對方接著說':'請對方先開口'}
 /* 幫我說下一句：由 AI 以使用者的身分想一句，用母語送出，再照常翻成外語 */
 const LSCHEMA={type:'OBJECT',properties:{line:{type:'STRING'}},required:['line']};
 let helping=false;
@@ -687,7 +694,7 @@ Write the learner's next line, as the learner's own character in this scene, so 
  finally{helping=false;$('#helpBtn').disabled=false}
 };
 $('#clearBtn').onclick=()=>{stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));turns=[];
- log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>'};
+ log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>';syncOpener()};
 function transcript(){
  const role=$('#role').value||'對方';
  return turns.filter(t=>t.replyT).map(t=>(t.opening?'':`我：${t.user}\n${t.userT}\n--------------------------------------------------\n`)+`${role}：${t.replyU}\n${t.replyT}`).join('\n\n');
