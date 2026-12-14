@@ -440,7 +440,7 @@ const DSCHEMA={type:'OBJECT',properties:{headword:{type:'STRING'},phonetic:{type
 function checkSel(){
  const s=getSelection(),txt=(s&&s.rangeCount?s.toString():'').trim().replace(/\s+/g,' ');
  const node=s?.anchorNode,e=node&&(node.nodeType===3?node.parentElement:node),tl=e?.closest?.('.tl');
- if(!txt||txt.length>80||!tl||!(log.contains(tl)||dict.contains(tl))){lookBtn.hidden=true;return}
+ if(!txt||txt.length>80||!tl||!(log.contains(tl)||dict.contains(tl))){if(Date.now()-menuTap>800)lookBtn.hidden=true;return}
  pick={word:txt,ctx:tl.textContent};
  const r=s.getRangeAt(0).getBoundingClientRect();
  $('#selWord').textContent='「'+txt+'」';lookBtn.hidden=false;
@@ -450,8 +450,12 @@ function checkSel(){
 }
 let selT;document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTimeout(checkSel,180)});
 log.addEventListener('scroll',()=>{lookBtn.hidden=true});
+let menuTap=0;
 lookBtn.addEventListener('mousedown',e=>e.preventDefault());
-lookBtn.onclick=e=>{const act=e.target.closest('button')?.dataset.act;if(!act)return;lookBtn.hidden=true;
+lookBtn.addEventListener('pointerdown',()=>{menuTap=Date.now()});
+document.addEventListener('pointerdown',e=>{if(!lookBtn.hidden&&!lookBtn.contains(e.target)&&!getSelection().toString().trim())lookBtn.hidden=true});
+lookBtn.onclick=e=>{const act=e.target.closest('button')?.dataset.act;if(!act)return;
+ if(act!=='play')lookBtn.hidden=true;
  if(act==='look')lookup(pick.word,pick.ctx);
  else if(act==='play')speak([{text:pick.word,who:'them'}]);
  else practiceWord(pick.word,pick.ctx);
