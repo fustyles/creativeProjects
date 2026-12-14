@@ -316,8 +316,9 @@ function cleanKey(){
 async function gemini(model,body){
  const key=cleanKey();
  if(!key)throw new Error('請先在左側填入 Gemini API Key');
- if(!/^[A-Za-z0-9_\-]{20,}$/.test(key))throw new Error('API Key 格式不正確，請到 Google AI Studio 重新複製（通常以 AIza 開頭）');
- const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+ let r;
+ try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
+ catch(e){throw new Error(/ISO-8859|headers/i.test(e.message)?'API Key 含有無法使用的字元，請重新複製貼上':'無法連線到 Gemini：'+e.message)}
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(j.error?.message||('HTTP '+r.status));
  const parts=j.candidates?.[0]?.content?.parts||[];
