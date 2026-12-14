@@ -163,7 +163,11 @@ textarea{resize:vertical}
 .pos{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);border:1px solid currentColor;border-radius:6px;padding:0 6px;margin-right:6px}
 .ex{border-top:1px solid var(--line);padding:10px 0}
 .ex p{margin:0}.ex .s{font-weight:600}.ex .s2{color:var(--mute);font-size:15px;margin-top:2px}
-#lookBtn{position:fixed;z-index:25;background:var(--ink);color:var(--bg);border:0;border-radius:99px;padding:8px 16px;font-size:14px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lookBtn{position:fixed;z-index:25;display:flex;align-items:center;gap:2px;background:var(--ink);color:var(--bg);border-radius:99px;padding:4px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:94vw}
+#lookBtn .w{padding:0 8px 0 10px;font-size:13px;opacity:.75;max-width:9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lookBtn button{border:0;background:transparent;color:inherit;border-radius:99px;padding:7px 12px;font-size:14px;font-weight:600;min-height:36px;white-space:nowrap}
+#lookBtn button:hover{background:color-mix(in srgb,var(--bg) 18%,transparent)}
+.pw{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.pw .ghost{margin-left:auto}
 </style>
 <section id="chat" class="card">
  <div class="bar">
@@ -207,7 +211,7 @@ textarea{resize:vertical}
  </div>
  <div id="dBody"></div>
 </aside>
-<button id="lookBtn" hidden>查詢</button>
+<div id="lookBtn" hidden role="toolbar" aria-label="選取文字的功能"><span class="w" id="selWord"></span><button type="button" data-act="look">查詢</button><button type="button" data-act="play">播放</button><button type="button" data-act="prac">跟讀</button></div>
 
 <script>
 {
@@ -439,7 +443,7 @@ function checkSel(){
  if(!txt||txt.length>80||!tl||!(log.contains(tl)||dict.contains(tl))){lookBtn.hidden=true;return}
  pick={word:txt,ctx:tl.textContent};
  const r=s.getRangeAt(0).getBoundingClientRect();
- lookBtn.textContent='查詢「'+(txt.length>24?txt.slice(0,24)+'…':txt)+'」';lookBtn.hidden=false;
+ $('#selWord').textContent='「'+txt+'」';lookBtn.hidden=false;
  const w=lookBtn.offsetWidth;
  lookBtn.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';
  lookBtn.style.top=Math.min(innerHeight-52,r.bottom+10)+'px';
@@ -447,7 +451,20 @@ function checkSel(){
 let selT;document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTimeout(checkSel,180)});
 log.addEventListener('scroll',()=>{lookBtn.hidden=true});
 lookBtn.addEventListener('mousedown',e=>e.preventDefault());
-lookBtn.onclick=()=>{lookBtn.hidden=true;lookup(pick.word,pick.ctx)};
+lookBtn.onclick=e=>{const act=e.target.closest('button')?.dataset.act;if(!act)return;lookBtn.hidden=true;
+ if(act==='look')lookup(pick.word,pick.ctx);
+ else if(act==='play')speak([{text:pick.word,who:'them'}]);
+ else practiceWord(pick.word,pick.ctx);
+};
+/* 選取內容的跟讀：在右側面板錄音並顯示發音分析 */
+function practiceWord(word,ctx){
+ dict.hidden=false;$('#dIn').value=word;dBody.innerHTML='';
+ const top=el('div','pw');const h=el('h3','hw tl',word);h.lang=$('#target').value;top.appendChild(h);
+ const q=el('button','ghost','查詢字典');q.type='button';q.onclick=()=>lookup(word,ctx);top.appendChild(q);
+ dBody.appendChild(top);dBody.appendChild(el('p','ph','跟讀練習：念完再按一次「錄音中，按此結束」'));
+ const item={text:word,who:'them'};dBody.appendChild(actions(item));
+ practice(item);
+}
 $('#dClose').onclick=()=>{dict.hidden=true};
 $('#dForm').onsubmit=e=>{e.preventDefault();const w=$('#dIn').value.trim();if(w)lookup(w,'')};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')dict.hidden=true});
@@ -543,6 +560,7 @@ Listen to the audio carefully and judge what was ACTUALLY pronounced. Do not ass
 - issues: one entry per problem word or phrase, in reading order. word = the word exactly as written in the reference text; type = mispronounced | unclear | omitted | added | stress | intonation | rhythm; heard = how it sounded (may be empty); tip = how to fix it in ${nt}, with the correct pronunciation (IPA for European languages, kana for Japanese, pinyin for Chinese) and mouth/tongue advice where useful. Empty array if it was very good.
 - intonation_feedback: comment on the sentence's intonation, stress and rhythm in ${nt}.
 - summary: 1-2 encouraging sentences in ${nt} naming the most important thing to practise next.
+If the reference text is a single word or short phrase, focus on each sound, syllables and word stress, and use intonation_feedback for word stress.
 If the audio is silent, too noisy, or unrelated to the text, say so in summary and give score 0.`;
  const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:audio}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:FSCHEMA,temperature:0.2}});
  return JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
@@ -572,7 +590,7 @@ function renderFb(item){
  c.appendChild(el('h5',null,'原句（標示需要加強的地方）'));c.appendChild(markRef(item.text,f.issues));
  c.appendChild(el('h5',null,'AI 聽到的內容'));const h=el('p',null,f.heard||'（沒有聽到內容）');h.lang=$('#target').value;c.appendChild(h);
  if(f.issues?.length){c.appendChild(el('h5',null,'問題與建議'));const ul=el('ul');
-  f.issues.forEach(i=>{const li=el('li');li.appendChild(el('span','tag',ISSUE[i.type]||i.type));const w=el('b',null,i.word);w.lang=$('#target').value;li.appendChild(w);
+  f.issues.forEach(i=>{const li=el('li');li.appendChild(el('span','tag',ISSUE[i.type]||i.type));const w=el('b','tl',i.word);w.lang=$('#target').value;li.appendChild(w);
    if(i.heard)li.appendChild(document.createTextNode('（聽起來像：'+i.heard+'）'));li.appendChild(el('div',null,i.tip));ul.appendChild(li)});c.appendChild(ul)}
  if(f.intonation_feedback){c.appendChild(el('h5',null,'語調與節奏'));c.appendChild(el('p',null,f.intonation_feedback))}
  if(f.summary)c.appendChild(el('p','fbSum',f.summary));
