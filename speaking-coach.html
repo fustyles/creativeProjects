@@ -84,8 +84,8 @@ textarea{resize:vertical}
     <label>朗讀引擎<select id="engine"><option value="browser">瀏覽器內建</option><option value="gemini">Gemini 語音（較自然）</option></select></label>
     <label>播放次數<select id="repeat"><option>1</option><option>2</option><option>3</option></select></label>
    </div>
-   <label id="bVoiceWrap">瀏覽器聲音<select id="bVoice"></select></label>
-   <label id="gVoiceWrap" hidden>Gemini 聲音<select id="gVoice"></select></label>
+   <div class="row" id="bVoiceWrap"><label>對方的聲音<select id="bVoice"></select></label><label>我的聲音<select id="bVoiceMe"></select></label></div>
+   <div class="row" id="gVoiceWrap" hidden><label>對方的聲音<select id="gVoice"></select></label><label>我的聲音<select id="gVoiceMe"></select></label></div>
    <label>語速 <span id="rateVal">1.0×</span><input type="range" id="rate" min="0.6" max="1.3" step="0.1" value="1"></label>
 
    <div class="sec">語音輸入</div>
@@ -210,11 +210,12 @@ textarea{resize:vertical}
 const $=s=>document.querySelector(s);
 const LANGS=[["en-US","英語（美國）","English"],["en-GB","英語（英國）","English (UK)"],["ja-JP","日語","Japanese"],["ko-KR","韓語","Korean"],["fr-FR","法語","French"],["de-DE","德語","German"],["es-ES","西班牙語","Spanish"],["it-IT","義大利語","Italian"],["pt-BR","葡萄牙語（巴西）","Brazilian Portuguese"],["vi-VN","越南語","Vietnamese"],["th-TH","泰語","Thai"],["id-ID","印尼語","Indonesian"],["ru-RU","俄語","Russian"],["zh-TW","中文（台灣繁體）","Traditional Chinese (Taiwan)"],["zh-CN","中文（簡體）","Simplified Chinese"]];
 const PRESETS=[["餐廳點餐","在餐廳點餐並詢問推薦菜色","餐廳服務生"],["飯店入住","在飯店櫃台辦理入住，詢問早餐與設施","飯店櫃台人員"],["機場報到","在機場櫃台辦理登機與托運行李","航空公司地勤"],["問路","在街上向路人詢問如何去車站","熱心的當地路人"],["看醫生","在診所描述身體不適的症狀","診所醫生"],["求職面試","應徵軟體公司的專案經理職位","面試官"],["商務閒聊","會議開始前與外國客戶閒聊","外國客戶"]];
-const GVOICES=["Kore","Puck","Charon","Fenrir","Aoede","Leda","Orus","Zephyr"];
+const GVOICES=[["Kore","女"],["Puck","男"],["Aoede","女"],["Charon","男"],["Leda","女"],["Fenrir","男"],["Zephyr","女"],["Orus","男"]];
 const opt=(v,t)=>`<option value="${v}">${t}</option>`;
 $('#target').innerHTML=LANGS.map(l=>opt(l[0],l[1])).join('');
 $('#native').innerHTML=LANGS.map(l=>opt(l[0],l[1])).join('');
-$('#gVoice').innerHTML=GVOICES.map(v=>opt(v,v)).join('');
+$('#gVoice').innerHTML=$('#gVoiceMe').innerHTML=GVOICES.map(v=>opt(v[0],v[0]+'（'+v[1]+'）')).join('');
+$('#gVoice').value='Kore';$('#gVoiceMe').value='Puck';
 $('#target').value='en-US';$('#native').value='zh-TW';
 const langName=c=>(LANGS.find(l=>l[0]===c)||[c,c,c])[2];
 
@@ -222,17 +223,17 @@ const pre=$('#presets');
 PRESETS.forEach(p=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];b.onclick=()=>{$('#scene').value=p[1];$('#role').value=p[2];save()};pre.appendChild(b)});
 
 /* ---------- 設定儲存 ---------- */
-const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','gVoice','rate','micLang','sttMode'];
+const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','bVoiceMe','gVoice','gVoiceMe','rate','micLang','sttMode'];
 const CHECKS=['voiceOn','userVoice','autoSend','remember'];
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function save(){const o={};FIELDS.forEach(f=>o[f]=$('#'+f).value);CHECKS.forEach(f=>o[f]=$('#'+f).checked);LS.set('sc_cfg',JSON.stringify(o));
  if($('#remember').checked)LS.set('sc_key',$('#key').value);else LS.del('sc_key');syncUI()}
 function load(){let o={};try{o=JSON.parse(LS.get('sc_cfg')||'{}')}catch(e){}
- FIELDS.forEach(f=>{if(o[f]!=null&&f!=='bVoice')$('#'+f).value=o[f]});CHECKS.forEach(f=>{if(o[f]!=null)$('#'+f).checked=o[f]});
+ FIELDS.forEach(f=>{if(o[f]!=null&&f!=='bVoice'&&f!=='bVoiceMe')$('#'+f).value=o[f]});CHECKS.forEach(f=>{if(o[f]!=null)$('#'+f).checked=o[f]});
  const k=LS.get('sc_key');if(k){$('#key').value=k;$('#remember').checked=true}
- savedBVoice=o.bVoice||'';
+ savedBVoice=o.bVoice||'';savedBVoiceMe=o.bVoiceMe||'';
  if(k&&$('#scene').value&&innerWidth<860)$('#setBox').open=false}
-let savedBVoice='';
+let savedBVoice='',savedBVoiceMe='';
 document.querySelectorAll('aside input,aside select,aside textarea').forEach(e=>e.addEventListener('change',save));
 $('#key').addEventListener('input',save);
 $('#key').addEventListener('blur',()=>cleanKey());
@@ -244,12 +245,21 @@ function syncUI(){
 }
 
 /* ---------- 瀏覽器聲音清單 ---------- */
+function langVoices(){const base=$('#target').value.split('-')[0].toLowerCase();
+ return speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(base))}
 function fillVoices(){
- const t=$('#target').value,base=t.split('-')[0];
- const vs=speechSynthesis.getVoices().filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(base.toLowerCase()));
- const cur=$('#bVoice').value||savedBVoice;
- $('#bVoice').innerHTML=opt('','自動')+vs.map(v=>`<option value="${v.voiceURI.replace(/"/g,'&quot;')}">${(v.name+' ('+v.lang+')').replace(/</g,'&lt;')}</option>`).join('');
- if([...$('#bVoice').options].some(o=>o.value===cur))$('#bVoice').value=cur;
+ const vs=langVoices(),list=vs.map(v=>`<option value="${v.voiceURI.replace(/"/g,'&quot;')}">${(v.name+' ('+v.lang+')').replace(/</g,'&lt;')}</option>`).join('');
+ [['#bVoice','自動',savedBVoice],['#bVoiceMe','自動（與對方不同）',savedBVoiceMe]].forEach(([id,auto,saved])=>{
+  const sel=$(id),cur=sel.value||saved;sel.innerHTML=opt('',auto)+list;
+  if([...sel.options].some(o=>o.value===cur))sel.value=cur});
+}
+/* 依角色挑選瀏覽器聲音：我的聲音設「自動」時，選一個和對方不同的 */
+function voiceFor(who){
+ const all=speechSynthesis.getVoices(),vs=langVoices();
+ const them=all.find(x=>x.voiceURI===$('#bVoice').value)||vs.find(x=>x.default)||vs[0];
+ if(who!=='me')return {v:all.find(x=>x.voiceURI===$('#bVoice').value),same:false};
+ const me=all.find(x=>x.voiceURI===$('#bVoiceMe').value)||vs.find(x=>x!==them);
+ return {v:me,same:!me||me===them};
 }
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices}
 $('#target').addEventListener('change',()=>{fillVoices();save()});
@@ -269,7 +279,7 @@ function renderTurn(t){
  if(!t.opening){
   const me=el('div','me');
   me.appendChild(el('p','a',t.user||'（語音訊息）'));
-  if(t.userT){me.appendChild(tlP('b',t.userT));t.ui=t.ui||{};t.ui.text=t.userT;me.appendChild(actions(t.ui))}
+  if(t.userT){me.appendChild(tlP('b',t.userT));t.ui=t.ui||{who:'me'};t.ui.text=t.userT;me.appendChild(actions(t.ui))}
   else me.appendChild(el('p','b wait',t.error?'':'翻譯中…'));
   n.appendChild(me);n.appendChild(el('hr','dash'));
  }
@@ -363,12 +373,12 @@ function setPlaying(t){if(playing?.btn){playing.btn.classList.remove('on');playi
  if(t?.btn){t.btn.classList.add('on');t.btn.querySelector('span').textContent='播放中'}$('#stopBtn').hidden=!t}
 $('#stopBtn').onclick=stopAudio;
 
-function sayBrowser(text,id){
+function sayBrowser(text,id,who){
  return new Promise(res=>{
   const chunks=text.match(/[^.!?。！？]+[.!?。！？]*\s*/g)||[text];
-  const v=speechSynthesis.getVoices().find(x=>x.voiceURI===$('#bVoice').value);
+  const {v,same}=voiceFor(who);
   let left=chunks.length;
-  chunks.forEach(c=>{const u=new SpeechSynthesisUtterance(c.trim());u.lang=$('#target').value;if(v)u.voice=v;u.rate=+$('#rate').value;
+  chunks.forEach(c=>{const u=new SpeechSynthesisUtterance(c.trim());u.lang=$('#target').value;if(v)u.voice=v;u.rate=+$('#rate').value;if(same)u.pitch=1.35;
    u.onend=u.onerror=()=>{if(--left<=0||id!==playId)res()};speechSynthesis.speak(u)});
  });
 }
@@ -376,10 +386,10 @@ function playUrl(url,id){return new Promise((res,rej)=>{if(id!==playId)return re
 
 let ttsModel='';
 async function geminiTTS(it){
- const key=$('#target').value+'|'+$('#gVoice').value+'|'+it.text;
+ const voice=it.who==='me'?$('#gVoiceMe').value:$('#gVoice').value,key=$('#target').value+'|'+voice+'|'+it.text;
  if(it.audio&&it.audioKey===key)return it.audio;
  status('產生語音中…');
- const body={contents:[{parts:[{text:it.text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$('#gVoice').value}}}}};
+ const body={contents:[{parts:[{text:it.text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}};
  let parts,lastErr;
  for(const m of [ttsModel,'gemini-2.5-flash-preview-tts','gemini-3.8-flash-lite-tts','gemini-3.8-flash-tts'].filter((x,i,a)=>x&&a.indexOf(x)===i)){
   try{parts=await gemini(m,body);ttsModel=m;break}catch(e){lastErr=e}
@@ -399,7 +409,7 @@ async function speak(items){
   for(const it of items){
    if(id!==playId||!it?.text)continue;setPlaying(it);
    if($('#engine').value==='gemini'){const url=await geminiTTS(it);for(let i=0;i<n&&id===playId;i++){await playUrl(url,id);if(i<n-1)await sleep(700)}}
-   else{if(!('speechSynthesis' in window))throw new Error('此瀏覽器不支援語音朗讀');for(let i=0;i<n&&id===playId;i++){await sayBrowser(it.text,id);if(i<n-1)await sleep(700)}}
+   else{if(!('speechSynthesis' in window))throw new Error('此瀏覽器不支援語音朗讀');for(let i=0;i<n&&id===playId;i++){await sayBrowser(it.text,id,it.who);if(i<n-1)await sleep(700)}}
    if(id===playId)await sleep(400);
   }
  }catch(e){status('朗讀失敗：'+e.message)}
