@@ -117,6 +117,7 @@ textarea{resize:vertical}
 .them{justify-self:start;max-width:88%;background:var(--them);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:11px 14px}
 .me p,.them p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .me .a{font-weight:600}
+.gtag{font-size:12px;font-weight:700;color:var(--brand);margin-bottom:2px}
 .me .b{color:var(--brand);margin-top:4px}
 .dash{border:0;border-top:2px dashed var(--line);margin:2px 0}
 .who{font-size:12px;color:var(--accent);font-weight:700;margin-bottom:4px}
@@ -173,6 +174,7 @@ textarea{resize:vertical}
  <div class="bar">
   <span class="t" id="chatTitle">對話</span>
   <button class="ghost" id="opener">請對方先開口</button>
+  <button class="ghost" id="helpBtn">幫我說下一句</button>
   <button class="ghost" id="copyBtn">複製對話</button>
   <button class="ghost" id="exportBtn">匯出文字檔</button>
   <button class="ghost" id="clearBtn">清除</button>
@@ -290,6 +292,7 @@ function renderTurn(t){
  const n=t.node;n.innerHTML='';
  if(!t.opening){
   const me=el('div','me');
+  if(t.helped)me.appendChild(el('div','gtag','AI 代說'));
   me.appendChild(el('p','a',t.user||'（語音訊息）'));
   if(t.userT){me.appendChild(tlP('b',t.userT));t.ui=t.ui||{who:'me'};t.ui.text=t.userT;me.appendChild(actions(t.ui))}
   else me.appendChild(el('p','b wait',t.error?'':'翻譯中…'));
@@ -350,12 +353,12 @@ async function gemini(model,body){
  return parts;
 }
 
-async function send({text,audio,opening}){
+async function send({text,audio,opening,helped}){
  if(busy)return;
  if(!$('#key').value.trim()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return}
  busy=true;$('#sendBtn').disabled=true;stopAudio();
  $('#empty')?.remove();
- const t={user:text||'',opening:!!opening};turns.push(t);
+ const t={user:text||'',opening:!!opening,helped:!!helped};turns.push(t);
  let parts;
  if(opening)parts=[{text:`(Not a learner message. Open the conversation in character with a natural first line. Set user_transcript and user_text_in_target to empty strings, input_language to "${$('#native').value}", and translate the reply into ${langName($('#native').value)}.)`}];
  else if(audio)parts=[{inlineData:{mimeType:'audio/wav',data:audio}},{text:'(Learner audio message. Transcribe it into user_transcript, then respond.)'}];
@@ -661,6 +664,28 @@ function submit(){const v=$('#input').value.trim();if(!v||busy)return;$('#input'
 $('#sendBtn').onclick=submit;
 $('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}});
 $('#opener').onclick=()=>send({opening:true});
+/* 幫我說下一句：由 AI 以使用者的身分想一句，用母語送出，再照常翻成外語 */
+const LSCHEMA={type:'OBJECT',properties:{line:{type:'STRING'}},required:['line']};
+let helping=false;
+$('#helpBtn').onclick=async()=>{
+ if(busy||helping)return;
+ if(!cleanKey()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return}
+ helping=true;$('#helpBtn').disabled=true;status('幫你想下一句…');
+ const role=$('#role').value||'the other person',nt=langName($('#native').value);
+ const convo=turns.filter(t=>t.replyT).map(t=>(t.opening?'':`Learner: ${t.userT}\n`)+`${role}: ${t.replyT}`).join('\n');
+ const prompt=`A language learner is in a role-play. Scene: ${$('#scene').value||'a casual everyday conversation'}. The other person is: ${role}.
+Conversation so far:
+${convo||'(nothing yet; the learner speaks first)'}
+
+Write the learner's next line, as the learner's own character in this scene, so the conversation moves forward naturally (answer what was asked, or ask a sensible question). One short, natural sentence, written in ${nt}. Return only that line in "line".`;
+ try{
+  const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:LSCHEMA}});
+  const o=JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
+  status('');helping=false;$('#helpBtn').disabled=false;
+  if(o.line&&o.line.trim())await send({text:o.line.trim(),helped:true});else status('沒有想到合適的句子，請再試一次');
+ }catch(e){status('代說失敗：'+e.message)}
+ finally{helping=false;$('#helpBtn').disabled=false}
+};
 $('#clearBtn').onclick=()=>{stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));turns=[];
  log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>'};
 function transcript(){
