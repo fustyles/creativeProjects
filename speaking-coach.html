@@ -166,6 +166,7 @@ textarea{resize:vertical}
   <span class="t" id="chatTitle">對話</span>
   <button class="ghost" id="opener">請對方先開口</button>
   <button class="ghost" id="copyBtn">複製對話</button>
+  <button class="ghost" id="exportBtn">匯出文字檔</button>
   <button class="ghost" id="clearBtn">清除</button>
  </div>
  <div id="log"><div class="empty" id="empty"><b>準備好開始了</b>填好左邊的設定，按麥克風說話或直接打字。<br>也可以按「請對方先開口」讓角色先打招呼。<br>對話中選取外語單字，就能查字典。</div></div>
@@ -622,10 +623,23 @@ $('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.i
 $('#opener').onclick=()=>send({opening:true});
 $('#clearBtn').onclick=()=>{stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));turns=[];
  log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>'};
-$('#copyBtn').onclick=async()=>{
+function transcript(){
  const role=$('#role').value||'對方';
- const txt=turns.filter(t=>t.replyT).map(t=>(t.opening?'':`我：${t.user}\n　　${t.userT}\n--------------------------------------------------\n`)+`${role}：${t.replyU}\n　　${t.replyT}`).join('\n\n');
+ return turns.filter(t=>t.replyT).map(t=>(t.opening?'':`我：${t.user}\n${t.userT}\n--------------------------------------------------\n`)+`${role}：${t.replyU}\n${t.replyT}`).join('\n\n');
+}
+$('#copyBtn').onclick=async()=>{
+ const txt=transcript();if(!txt){status('目前沒有對話可複製');return}
  try{await navigator.clipboard.writeText(txt);status('已複製對話')}catch(e){status('無法存取剪貼簿')}
+};
+$('#exportBtn').onclick=()=>{
+ const body=transcript();if(!body){status('目前沒有對話可匯出');return}
+ const tl=LANGS.find(l=>l[0]===$('#target').value)[1],nl=LANGS.find(l=>l[0]===$('#native').value)[1];
+ const head=`外語口說陪練｜對話紀錄\n場景：${$('#scene').value||'（未填）'}\n對話對象：${$('#role').value||'（未填）'}\n語言：${tl}／${nl}\n==================================================\n\n`;
+ const txt='\uFEFF'+(head+body+'\n').replace(/\n/g,'\r\n');
+ const name=('對話紀錄_'+($('#role').value||'練習')).replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40)+'.txt';
+ const url=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);status('已匯出：'+name);
 };
 
 load();if(!$('#model').value)$('#model').value='gemini-3.5-flash-lite';syncUI();if('speechSynthesis' in window)fillVoices();
