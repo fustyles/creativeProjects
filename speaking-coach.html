@@ -62,8 +62,7 @@ textarea{resize:vertical}
    <label class="chk"><input type="checkbox" id="remember"> 在這台瀏覽器記住金鑰</label>
    <p class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 取得金鑰。金鑰只會從你的瀏覽器直接送到 Google。</p>
    <label>模型
-     <input type="text" id="model" list="models" value="gemini-2.5-flash">
-     <datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"><option value="gemini-2.5-pro"></datalist>
+     <select id="model"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（快速、省費用）</option><option value="gemini-3.8-flash">gemini-3.8-flash（較精準，跟讀評分建議）</option></select>
    </label>
 
    <div class="sec">情境</div>
@@ -320,7 +319,9 @@ async function gemini(model,body){
  try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
  catch(e){throw new Error(/ISO-8859|headers/i.test(e.message)?'API Key 含有無法使用的字元，請重新複製貼上':'無法連線到 Gemini：'+e.message)}
  const j=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(j.error?.message||('HTTP '+r.status));
+ if(!r.ok){const m=j.error?.message||('HTTP '+r.status);
+  if(/no longer available|not found|is not supported/i.test(m))throw new Error(`模型「${model}」目前無法使用，請在左側「模型」改選較新的模型（例如 gemini-3.5-flash-lite）。原始訊息：${m}`);
+  throw new Error(m)}
  const parts=j.candidates?.[0]?.content?.parts||[];
  if(!parts.length)throw new Error('模型沒有回傳內容'+(j.promptFeedback?.blockReason?'（'+j.promptFeedback.blockReason+'）':''));
  return parts;
@@ -339,7 +340,7 @@ async function send({text,audio,opening}){
  history.push({role:'user',parts});
  renderTurn(t);status('等待回覆…');
  try{
-  const out=await gemini($('#model').value.trim()||'gemini-2.5-flash',{systemInstruction:{parts:[{text:sysPrompt()}]},contents:history,generationConfig:{responseMimeType:'application/json',responseSchema:SCHEMA,temperature:0.8}});
+  const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{systemInstruction:{parts:[{text:sysPrompt()}]},contents:history,generationConfig:{responseMimeType:'application/json',responseSchema:SCHEMA,temperature:0.8}});
   let raw=out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,'');
   const o=JSON.parse(raw);
   if(audio)history[history.length-1]={role:'user',parts:[{text:o.user_transcript||''}]};
@@ -372,16 +373,22 @@ function sayBrowser(text,id){
 }
 function playUrl(url,id){return new Promise((res,rej)=>{if(id!==playId)return res();const a=new Audio(url);a.playbackRate=+$('#rate').value;curAudio=a;a.onended=()=>res();a.onerror=()=>rej(new Error('音訊播放失敗'));a.play().catch(rej)})}
 
+let ttsModel='';
 async function geminiTTS(it){
  const key=$('#target').value+'|'+$('#gVoice').value+'|'+it.text;
  if(it.audio&&it.audioKey===key)return it.audio;
  status('產生語音中…');
- const parts=await gemini('gemini-2.5-flash-preview-tts',{contents:[{parts:[{text:it.text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$('#gVoice').value}}}}});
+ const body={contents:[{parts:[{text:it.text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$('#gVoice').value}}}}};
+ let parts,lastErr;
+ for(const m of [ttsModel,'gemini-2.5-flash-preview-tts','gemini-3.8-flash-lite-tts','gemini-3.8-flash-tts'].filter((x,i,a)=>x&&a.indexOf(x)===i)){
+  try{parts=await gemini(m,body);ttsModel=m;break}catch(e){lastErr=e}
+ }
+ if(!parts)throw lastErr;
  const p=parts.find(x=>x.inlineData);if(!p)throw new Error('沒有取得語音');
- const rate=+(p.inlineData.mimeType.match(/rate=(\d+)/)||[0,24000])[1];
+ const mt=p.inlineData.mimeType||'',rate=+(mt.match(/rate=(\d+)/)||[0,24000])[1];
  const bin=Uint8Array.from(atob(p.inlineData.data),c=>c.charCodeAt(0));
  if(it.audio)URL.revokeObjectURL(it.audio);
- it.audio=URL.createObjectURL(wav(bin,rate));it.audioKey=key;status('');return it.audio;
+ it.audio=URL.createObjectURL(/wav/i.test(mt)?new Blob([bin],{type:'audio/wav'}):wav(bin,rate));it.audioKey=key;status('');return it.audio;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* items：[{text, btn}]，依序播放，每句依「播放次數」重複 */
@@ -442,7 +449,7 @@ Context sentence (may be empty): "${ctx}"
 - examples: 3 short, natural ${tg} example sentences with ${nt} translations.
 - notes: brief usage tips, collocations, synonyms or inflection info in ${nt}; may be empty.`;
  try{
-  const out=await gemini($('#model').value.trim()||'gemini-2.5-flash',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:DSCHEMA,temperature:0.3}});
+  const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:DSCHEMA,temperature:0.3}});
   const o=JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
   dCache.set(ck,o);if($('#dIn').value===word)renderDict(o);
  }catch(e){dBody.innerHTML='';dBody.appendChild(el('p','err','查詢失敗：'+e.message))}
@@ -518,7 +525,7 @@ Listen to the audio carefully and judge what was ACTUALLY pronounced. Do not ass
 - intonation_feedback: comment on the sentence's intonation, stress and rhythm in ${nt}.
 - summary: 1-2 encouraging sentences in ${nt} naming the most important thing to practise next.
 If the audio is silent, too noisy, or unrelated to the text, say so in summary and give score 0.`;
- const out=await gemini($('#model').value.trim()||'gemini-2.5-flash',{contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:audio}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:FSCHEMA,temperature:0.2}});
+ const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:audio}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:FSCHEMA,temperature:0.2}});
  return JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
 }
 
@@ -621,7 +628,7 @@ $('#copyBtn').onclick=async()=>{
  try{await navigator.clipboard.writeText(txt);status('已複製對話')}catch(e){status('無法存取剪貼簿')}
 };
 
-load();syncUI();if('speechSynthesis' in window)fillVoices();
+load();if(!$('#model').value)$('#model').value='gemini-3.5-flash-lite';syncUI();if('speechSynthesis' in window)fillVoices();
 if(!SR&&$('#sttMode').value==='browser')$('#sttMode').value='gemini';
 }
 </script>
