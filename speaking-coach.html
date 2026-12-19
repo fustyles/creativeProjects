@@ -169,6 +169,12 @@ textarea{resize:vertical}
 #lookBtn .w{padding:0 8px 0 10px;font-size:13px;opacity:.75;max-width:9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #lookBtn button{border:0;background:transparent;color:inherit;border-radius:99px;padding:7px 12px;font-size:14px;font-weight:600;min-height:36px;white-space:nowrap}
 #lookBtn button:hover{background:color-mix(in srgb,var(--bg) 18%,transparent)}
+.menu{position:relative}.menu summary{list-style:none;cursor:pointer;display:flex;align-items:center}.menu summary::-webkit-details-marker{display:none}
+.menu summary::after{content:"▾";margin-left:6px;color:var(--mute)}
+.pop{position:absolute;right:0;top:calc(100% + 6px);z-index:15;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:6px;display:grid}
+@media(max-width:600px){.pop{right:auto;left:0}}
+.pop button{border:0;background:none;text-align:start;padding:10px 12px;border-radius:8px;font-size:14px;min-height:40px}
+.pop button:hover{background:var(--soft);color:var(--brand)}.pop hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
 .pw{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.pw .ghost{margin-left:auto}
 </style>
 <section id="chat" class="card">
@@ -176,9 +182,17 @@ textarea{resize:vertical}
   <span class="t" id="chatTitle">對話</span>
   <button class="ghost" id="opener">請對方先開口</button>
   <button class="ghost" id="helpBtn">幫我說下一句</button>
-  <button class="ghost" id="copyBtn">複製對話</button>
-  <button class="ghost" id="exportBtn">匯出文字檔</button>
-  <button class="ghost" id="audioBtn">匯出對話音訊</button>
+  <details class="menu" id="ioMenu"><summary class="ghost">匯出／匯入</summary>
+   <div class="pop">
+    <button type="button" id="copyBtn">複製對話</button>
+    <button type="button" id="exportBtn">匯出文字檔</button>
+    <button type="button" id="audioBtn">匯出對話音訊</button>
+    <hr>
+    <button type="button" id="backupBtn">匯出備份檔（可再匯入續聊）</button>
+    <button type="button" id="importBtn">匯入備份檔</button>
+   </div>
+  </details>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
   <button class="ghost" id="clearBtn">清除</button>
  </div>
  <div id="log"><div class="empty" id="empty"><b>準備好開始了</b>填好左邊的設定，按麥克風說話或直接打字。<br>也可以按「請對方先開口」讓角色先打招呼。<br>對話中選取外語單字，就能查字典。</div></div>
@@ -765,6 +779,38 @@ $('#audioBtn').onclick=async()=>{
   status(`已匯出：${name}（約 ${Math.floor(sec/60)} 分 ${sec%60} 秒）`);
  }catch(e){status(e.message==='已取消'?'已取消匯出音訊':'匯出音訊失敗：'+e.message)}
  finally{exporting=false;btn.textContent='匯出對話音訊'}
+};
+/* ---------- 備份與匯入 ---------- */
+$('#ioMenu .pop').addEventListener('click',e=>{if(e.target.closest('button'))$('#ioMenu').open=false});
+document.addEventListener('click',e=>{if(!e.target.closest('#ioMenu'))$('#ioMenu').open=false});
+const BK_FIELDS=['scene','role','target','native','level'];
+$('#backupBtn').onclick=()=>{
+ const done=turns.filter(t=>t.replyT);
+ if(!done.length){status('目前沒有對話可備份');return}
+ const data={app:'speaking-coach',version:1,settings:{},history,
+  turns:done.map(t=>({opening:!!t.opening,helped:!!t.helped,user:t.user||'',raw:t.raw||'',userT:t.userT||'',replyT:t.replyT,replyU:t.replyU||''}))};
+ BK_FIELDS.forEach(f=>data.settings[f]=$('#'+f).value);
+ const name=('對話備份_'+($('#role').value||'練習')).replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40)+'.json';
+ download(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}),name);
+ status('已匯出備份：'+name+'（不含 API Key）');
+};
+$('#importBtn').onclick=()=>{$('#importFile').value='';$('#importFile').click()};
+$('#importFile').onchange=async()=>{
+ const f=$('#importFile').files[0];if(!f)return;
+ try{
+  const d=JSON.parse(await f.text());
+  if(d.app!=='speaking-coach'||!Array.isArray(d.turns)||!Array.isArray(d.history))throw new Error('這不是本工具的備份檔');
+  if(busy||exporting){status('請等目前的工作完成後再匯入');return}
+  stopAudio();if(prac)stopPractice();
+  BK_FIELDS.forEach(k=>{const v=d.settings?.[k];if(typeof v==='string'){const e=$('#'+k);if(e.tagName!=='SELECT'||[...e.options].some(o=>o.value===v))e.value=v}});
+  fillVoices();save();
+  turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));
+  history=d.history.filter(h=>h&&(h.role==='user'||h.role==='model')&&Array.isArray(h.parts));
+  log.innerHTML='';
+  turns=d.turns.filter(t=>t&&typeof t.replyT==='string').map(t=>({opening:!!t.opening,helped:!!t.helped,user:String(t.user||''),raw:String(t.raw||''),userT:String(t.userT||''),replyT:t.replyT,replyU:String(t.replyU||'')}));
+  turns.forEach(renderTurn);syncOpener();
+  status(`已匯入 ${turns.length} 輪對話，可以接著聊了`);
+ }catch(e){status('匯入失敗：'+(e instanceof SyntaxError?'檔案格式不正確':e.message))}
 };
 $('#exportBtn').onclick=()=>{
  const body=transcript();if(!body){status('目前沒有對話可匯出');return}
