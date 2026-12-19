@@ -177,6 +177,7 @@ textarea{resize:vertical}
   <button class="ghost" id="helpBtn">幫我說下一句</button>
   <button class="ghost" id="copyBtn">複製對話</button>
   <button class="ghost" id="exportBtn">匯出文字檔</button>
+  <button class="ghost" id="audioBtn">匯出對話音訊</button>
   <button class="ghost" id="clearBtn">清除</button>
  </div>
  <div id="log"><div class="empty" id="empty"><b>準備好開始了</b>填好左邊的設定，按麥克風說話或直接打字。<br>也可以按「請對方先開口」讓角色先打招呼。<br>對話中選取外語單字，就能查字典。</div></div>
@@ -702,6 +703,62 @@ function transcript(){
 $('#copyBtn').onclick=async()=>{
  const txt=transcript();if(!txt){status('目前沒有對話可複製');return}
  try{await navigator.clipboard.writeText(txt);status('已複製對話')}catch(e){status('無法存取剪貼簿')}
+};
+/* ---------- 匯出對話音訊：逐句用 Gemini 語音合成（我/對方不同聲音），串成一個 WAV ---------- */
+function parseWav(buf){
+ const v=new DataView(buf),tag=o=>String.fromCharCode(v.getUint8(o),v.getUint8(o+1),v.getUint8(o+2),v.getUint8(o+3));
+ if(buf.byteLength<12||tag(0)!=='RIFF')return {rate:24000,pcm:new Int16Array(buf.slice(0,buf.byteLength-buf.byteLength%2))};
+ let o=12,rate=24000,pcm=null;
+ while(o+8<=buf.byteLength){const id=tag(o),size=v.getUint32(o+4,true),st=o+8;
+  if(id==='fmt ')rate=v.getUint32(st+4,true);
+  if(id==='data'){const end=Math.min(st+size,buf.byteLength);pcm=new Int16Array(buf.slice(st,end-((end-st)%2)));break}
+  o=st+size+(size%2)}
+ if(!pcm)throw new Error('無法讀取語音資料');return {rate,pcm};
+}
+function resample(pcm,from,to){if(from===to)return pcm;const n=Math.round(pcm.length*to/from),out=new Int16Array(n);
+ for(let i=0;i<n;i++){const x=i*from/to,j=Math.floor(x),f=x-j;out[i]=(pcm[j]||0)*(1-f)+(pcm[j+1]??pcm[j]??0)*f}return out}
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+async function ttsRetry(it){
+ for(let a=0;;a++){
+  try{return await geminiTTS(it)}
+  catch(e){
+   if(a<3&&/quota|rate|exhausted|429|too many/i.test(e.message)){
+    for(let s=20;s>0;s--){if(exportStop)throw new Error('已取消');status(`已達 Gemini 使用頻率上限，${s} 秒後自動重試…`);await sleep(1000)}
+   }else throw e;
+  }
+ }
+}
+let exporting=false,exportStop=false;
+$('#audioBtn').onclick=async()=>{
+ const btn=$('#audioBtn');
+ if(exporting){exportStop=true;status('正在取消…');return}
+ const lines=[];
+ turns.filter(t=>t.replyT).forEach(t=>{
+  if(!t.opening&&t.userT){t.ui=t.ui||{};t.ui.text=t.userT;t.ui.who='me';lines.push(t.ui)}
+  t.ri=t.ri||{};t.ri.text=t.replyT;t.ri.who='them';lines.push(t.ri)});
+ if(!lines.length){status('目前沒有對話可匯出');return}
+ if(!cleanKey()){status('請先填入 Gemini API Key');$('#setBox').open=true;return}
+ exporting=true;exportStop=false;btn.textContent='取消匯出';stopAudio();
+ try{
+  const parts=[];let rate=0;
+  for(let i=0;i<lines.length;i++){
+   if(exportStop)throw new Error('已取消');
+   status(`產生對話語音 ${i+1}/${lines.length}…`);
+   const url=await ttsRetry(lines[i]);
+   const w=parseWav(await (await fetch(url)).arrayBuffer());
+   if(!rate)rate=w.rate;parts.push(resample(w.pcm,w.rate,rate));
+  }
+  status('合併音訊中…');
+  const lead=Math.round(rate*0.3),gap=Math.round(rate*0.8);
+  const out=new Int16Array(lead+parts.reduce((n,p)=>n+p.length+gap,0));let o=lead;
+  for(const p of parts){out.set(p,o);o+=p.length+gap}
+  const name=('對話音訊_'+($('#role').value||'練習')).replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40)+'.wav';
+  download(wav(new Uint8Array(out.buffer),rate),name);
+  const sec=Math.round(out.length/rate);
+  status(`已匯出：${name}（約 ${Math.floor(sec/60)} 分 ${sec%60} 秒）`);
+ }catch(e){status(e.message==='已取消'?'已取消匯出音訊':'匯出音訊失敗：'+e.message)}
+ finally{exporting=false;btn.textContent='匯出對話音訊'}
 };
 $('#exportBtn').onclick=()=>{
  const body=transcript();if(!body){status('目前沒有對話可匯出');return}
