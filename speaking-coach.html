@@ -117,6 +117,7 @@ textarea{resize:vertical}
 .them{justify-self:start;max-width:88%;background:var(--them);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:11px 14px}
 .me p,.them p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .me .a{font-weight:600}
+.rawBtn{display:block;border:0;background:none;padding:2px 0;font-size:12px;color:var(--mute);text-align:start;cursor:pointer}.rawBtn:hover{color:var(--brand)}
 .gtag{font-size:12px;font-weight:700;color:var(--brand);margin-bottom:2px}
 .me .b{color:var(--brand);margin-top:4px}
 .dash{border:0;border-top:2px dashed var(--line);margin:2px 0}
@@ -295,6 +296,9 @@ function renderTurn(t){
   const me=el('div','me');
   if(t.helped)me.appendChild(el('div','gtag','AI 代說'));
   me.appendChild(el('p','a',t.user||'（語音訊息）'));
+  if(t.raw&&t.user&&t.raw.replace(/\s+/g,'')!==t.user.replace(/\s+/g,'')){
+   const b=el('button','rawBtn',t.showRaw?'原話：'+t.raw:'已修飾・看原話');b.type='button';
+   b.onclick=()=>{t.showRaw=!t.showRaw;renderTurn(t)};me.appendChild(b)}
   if(t.userT){me.appendChild(tlP('b',t.userT));t.ui=t.ui||{who:'me'};t.ui.text=t.userT;me.appendChild(actions(t.ui))}
   else me.appendChild(el('p','b wait',t.error?'':'翻譯中…'));
   n.appendChild(me);n.appendChild(el('hr','dash'));
@@ -321,16 +325,18 @@ Scene: ${$('#scene').value||'a casual everyday conversation'}
 Your role: ${$('#role').value||'a friendly local person'}
 Target language: ${tg} (${$('#target').value}). The learner is ${lv}. The learner's native language is ${nt}.
 Rules:
-- Stay in character. reply_in_target must be ONLY in ${tg}, 1-3 short sentences that sound natural when spoken aloud. No markdown, emojis, romanization or stage directions. Keep the conversation going, e.g. with a question.
+- Stay in character. reply_in_target must be ONLY in ${tg}, 1-3 short sentences that sound natural when spoken aloud. No markdown, emojis, romanization or stage directions.
+- This is speaking practice, so the conversation must NEVER wind down. Never say goodbye, never wrap up ("Enjoy your meal", "Have a nice day", "Is there anything else?"), and never give a reply that leaves nothing to answer. Almost every reply should end with an open question, a choice, or an invitation for the learner to say more. When the current task in the scene is finished, move naturally to its next step or to a related topic (preferences, experiences, plans, small talk) instead of ending.
 - The learner may write or speak in any language; understand it and answer in ${tg}.
 Fill the JSON fields:
 - user_transcript: exactly what the learner said or typed. For an audio message, transcribe it verbatim in the language spoken.
+- user_text_polished: the learner's message in the SAME language they used, with typos, wrong characters, grammar and unclear wording fixed so it says clearly what they meant. Keep their meaning and tone; do not add new content. If it was already fine, repeat it unchanged.
 - input_language: BCP-47 code of the learner's message language.
-- user_text_in_target: a natural ${tg} rendering of the learner's message. If it was already in ${tg}, give a corrected, natural version (identical if already correct).
+- user_text_in_target: a natural ${tg} rendering of user_text_polished. If it was already in ${tg}, give a corrected, natural version (identical if already correct).
 - reply_in_target: your in-character reply.
 - reply_in_user_language: a faithful translation of reply_in_target into the language of the learner's message; if that language is ${tg}, translate into ${nt} instead.`;
 }
-const SCHEMA={type:'OBJECT',properties:{user_transcript:{type:'STRING'},input_language:{type:'STRING'},user_text_in_target:{type:'STRING'},reply_in_target:{type:'STRING'},reply_in_user_language:{type:'STRING'}},required:['user_transcript','input_language','user_text_in_target','reply_in_target','reply_in_user_language'],propertyOrdering:['user_transcript','input_language','user_text_in_target','reply_in_target','reply_in_user_language']};
+const SCHEMA={type:'OBJECT',properties:{user_transcript:{type:'STRING'},user_text_polished:{type:'STRING'},input_language:{type:'STRING'},user_text_in_target:{type:'STRING'},reply_in_target:{type:'STRING'},reply_in_user_language:{type:'STRING'}},required:['user_transcript','user_text_polished','input_language','user_text_in_target','reply_in_target','reply_in_user_language'],propertyOrdering:['user_transcript','user_text_polished','input_language','user_text_in_target','reply_in_target','reply_in_user_language']};
 
 /* 清理金鑰：全形轉半形，移除空白、換行與看不見的字元 */
 function cleanKey(){
@@ -367,7 +373,7 @@ async function send({text,audio,opening,helped}){
  const t={user:text||'',opening:!!opening,helped:!!helped};turns.push(t);syncOpener();
  let parts;
  const cont=opening&&history.length>0;
- if(opening)parts=[{text:`(Not a learner message. ${cont?'The learner has paused and said nothing new. Continue the conversation in character with your next natural line: follow up, or move the scene to its next step.':'Open the conversation in character with a natural first line.'} Set user_transcript and user_text_in_target to empty strings, input_language to "${$('#native').value}", and translate the reply into ${langName($('#native').value)}.)`}];
+ if(opening)parts=[{text:`(Not a learner message. ${cont?'The learner has paused and said nothing new. Continue the conversation in character with your next natural line: follow up on what was said, or move the scene to its next step, and end with a question the learner can answer.':'Open the conversation in character with a natural first line that ends with a question for the learner.'} Set user_transcript, user_text_polished and user_text_in_target to empty strings, input_language to "${$('#native').value}", and translate the reply into ${langName($('#native').value)}.)`}];
  else if(audio)parts=[{inlineData:{mimeType:'audio/wav',data:audio}},{text:'(Learner audio message. Transcribe it into user_transcript, then respond.)'}];
  else parts=[{text}];
  history.push({role:'user',parts});
@@ -378,7 +384,7 @@ async function send({text,audio,opening,helped}){
   const o=JSON.parse(raw);
   if(audio)history[history.length-1]={role:'user',parts:[{text:o.user_transcript||''}]};
   history.push({role:'model',parts:[{text:JSON.stringify(o)}]});
-  if(!opening){t.user=o.user_transcript||text||'';t.userT=o.user_text_in_target}
+  if(!opening){t.raw=o.user_transcript||text||'';t.user=(o.user_text_polished||'').trim()||t.raw;t.userT=o.user_text_in_target}
   t.replyT=o.reply_in_target;t.replyU=o.reply_in_user_language;t.data=o;
   renderTurn(t);status('');
   if($('#voiceOn').checked){const q=[];if($('#userVoice').checked&&t.ui)q.push(t.ui);q.push(t.ri);speak(q)}
@@ -685,7 +691,7 @@ $('#helpBtn').onclick=async()=>{
 Conversation so far:
 ${convo||'(nothing yet; the learner speaks first)'}
 
-Write the learner's next line, as the learner's own character in this scene, so the conversation moves forward naturally (answer what was asked, or ask a sensible question). One short, natural sentence, written in ${nt}. Return only that line in "line".`;
+Write the learner's next line, as the learner's own character in this scene, so the conversation keeps going: answer what was asked if anything was asked, then add a detail or ask a related follow-up question. Never close or wind down the conversation (no goodbyes, no "that's all", no plain "thank you"). One or two short, natural sentences, written in ${nt}. Return only that line in "line".`;
  try{
   const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:LSCHEMA}});
   const o=JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
