@@ -117,6 +117,7 @@ textarea{resize:vertical}
 .them{justify-self:start;max-width:88%;background:var(--them);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:11px 14px}
 .me p,.them p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .me .a{font-weight:600}
+.tl .wd.cur{background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:4px;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 24%,transparent)}
 .rawBtn{display:block;border:0;background:none;padding:2px 0;font-size:12px;color:var(--mute);text-align:start;cursor:pointer}.rawBtn:hover{color:var(--brand)}
 .gtag{font-size:12px;font-weight:700;color:var(--brand);margin-bottom:2px}
 .me .b{color:var(--brand);margin-top:4px}
@@ -313,7 +314,7 @@ function renderTurn(t){
   if(t.raw&&t.user&&t.raw.replace(/\s+/g,'')!==t.user.replace(/\s+/g,'')){
    const b=el('button','rawBtn',t.showRaw?'原話：'+t.raw:'已修飾・看原話');b.type='button';
    b.onclick=()=>{t.showRaw=!t.showRaw;renderTurn(t)};me.appendChild(b)}
-  if(t.userT){me.appendChild(tlP('b',t.userT));t.ui=t.ui||{who:'me'};t.ui.text=t.userT;me.appendChild(actions(t.ui))}
+  if(t.userT){const pb=tlP('b',t.userT);me.appendChild(pb);t.ui=t.ui||{who:'me'};t.ui.text=t.userT;t.ui.el=pb;me.appendChild(actions(t.ui))}
   else me.appendChild(el('p','b wait',t.error?'':'翻譯中…'));
   n.appendChild(me);n.appendChild(el('hr','dash'));
  }
@@ -323,8 +324,8 @@ function renderTurn(t){
  else if(!t.replyT){th.appendChild(el('p','wait','思考中…'))}
  else{
   th.appendChild(el('p','c',t.replyU));
-  th.appendChild(tlP('d',t.replyT));
-  t.ri=t.ri||{};t.ri.text=t.replyT;th.appendChild(actions(t.ri));
+  const pd=tlP('d',t.replyT);th.appendChild(pd);
+  t.ri=t.ri||{};t.ri.text=t.replyT;t.ri.el=pd;th.appendChild(actions(t.ri));
  }
  n.appendChild(th);
  log.scrollTop=log.scrollHeight;
@@ -410,21 +411,21 @@ async function send({text,audio,opening,helped}){
 
 /* ---------- 朗讀 ---------- */
 let playId=0,curAudio=null,playing=null;
-function stopAudio(){playId++;try{speechSynthesis.cancel()}catch(e){}if(curAudio){curAudio.pause();curAudio=null}setPlaying(null)}
+function stopAudio(){playId++;try{speechSynthesis.cancel()}catch(e){}if(curAudio){const a=curAudio;curAudio=null;a.pause();a.onended?.()}setPlaying(null)}
 function setPlaying(t){if(playing?.btn){playing.btn.classList.remove('on');playing.btn.querySelector('span').textContent='播放'}playing=t;
  if(t?.btn){t.btn.classList.add('on');t.btn.querySelector('span').textContent='播放中'}$('#stopBtn').hidden=!t}
 $('#stopBtn').onclick=stopAudio;
 
-function sayBrowser(text,id,who){
+function sayBrowser(text,id,who,mul=1){
  return new Promise(res=>{
   const chunks=text.match(/[^.!?。！？]+[.!?。！？]*\s*/g)||[text];
   const {v,same}=voiceFor(who);
   let left=chunks.length;
-  chunks.forEach(c=>{const u=new SpeechSynthesisUtterance(c.trim());if(v){u.voice=v;u.lang=v.lang}else u.lang=$('#target').value;u.rate=+$('#rate').value;const pv=+$(who==='me'?'#pitchMe':'#pitchThem').value||1;u.pitch=(same&&who==='me'&&pv===1)?1.35:pv;
+  chunks.forEach(c=>{const u=new SpeechSynthesisUtterance(c.trim());if(v){u.voice=v;u.lang=v.lang}else u.lang=$('#target').value;u.rate=Math.max(0.4,+$('#rate').value*mul);const pv=+$(who==='me'?'#pitchMe':'#pitchThem').value||1;u.pitch=(same&&who==='me'&&pv===1)?1.35:pv;
    u.onend=u.onerror=()=>{if(--left<=0||id!==playId)res()};speechSynthesis.speak(u)});
  });
 }
-function playUrl(url,id){return new Promise((res,rej)=>{if(id!==playId)return res();const a=new Audio(url);a.playbackRate=+$('#rate').value;curAudio=a;a.onended=()=>res();a.onerror=()=>rej(new Error('音訊播放失敗'));a.play().catch(rej)})}
+function playUrl(url,id,mul=1){return new Promise((res,rej)=>{if(id!==playId)return res();const a=new Audio(url);a.playbackRate=Math.max(0.5,+$('#rate').value*mul);curAudio=a;a.onended=()=>res();a.onerror=()=>rej(new Error('音訊播放失敗'));a.play().catch(rej)})}
 
 let ttsModel='';
 async function geminiTTS(it){
@@ -533,7 +534,7 @@ function renderDict(o){
  if(o.senses?.length){dBody.appendChild(el('div','dt','解釋'));const ol=el('ol');
   o.senses.forEach(s=>{const li=el('li');if(s.part_of_speech)li.appendChild(el('span','pos',s.part_of_speech));li.appendChild(document.createTextNode(s.definition));ol.appendChild(li)});dBody.appendChild(ol)}
  if(o.examples?.length){dBody.appendChild(el('div','dt','例句'));
-  o.examples.forEach(x=>{const d=el('div','ex');const s=el('p','s tl',x.sentence);s.lang=lang;d.appendChild(s);d.appendChild(el('p','s2',x.translation));x.it=x.it||{text:x.sentence};d.appendChild(actions(x.it));dBody.appendChild(d)})}
+  o.examples.forEach(x=>{const d=el('div','ex');const s=el('p','s tl',x.sentence);s.lang=lang;d.appendChild(s);d.appendChild(el('p','s2',x.translation));x.it=x.it||{text:x.sentence};x.it.el=s;d.appendChild(actions(x.it));dBody.appendChild(d)})}
  if(o.notes){dBody.appendChild(el('div','dt','補充'));dBody.appendChild(el('p',null,o.notes))}
  dBody.scrollTop=0;
 }
@@ -549,9 +550,41 @@ const FSCHEMA={type:'OBJECT',properties:{heard:{type:'STRING'},score:{type:'INTE
 let prac=null; // {item, mr, stream, timer}
 
 /* 播放鈕＋跟讀鈕＋回饋區 */
+/* ---------- 逐字慢念：一個字一個字念，並在句子上標出目前的字 ---------- */
+const wordItems=new Map();
+function segWords(text,lang){
+ if(window.Intl?.Segmenter)return [...new Intl.Segmenter(lang,{granularity:'word'}).segment(text)].map(x=>({t:x.segment,w:!!x.isWordLike}));
+ return text.split(/(\s+)/).filter(Boolean).map(t=>({t,w:/[\p{L}\p{N}]/u.test(t)}));
+}
+async function speakWords(item){
+ const running=wordRun===item;stopAudio();if(running)return;
+ const id=playId,lang=$('#target').value,who=item.who||'them',p=item.el,segs=segWords(item.text,lang);
+ const spans=[];
+ if(p){p.textContent='';segs.forEach(sg=>{const sp=el('span',sg.w?'wd':null,sg.t);p.appendChild(sp);spans.push(sp)})}
+ wordRun=item;item.wbtn?.classList.add('on');if(item.wbtn)item.wbtn.querySelector('span').textContent='停止逐字';$('#stopBtn').hidden=false;
+ try{
+  for(let i=0;i<segs.length;i++){
+   if(id!==playId)break;if(!segs[i].w)continue;
+   spans.forEach(x=>x.classList.remove('cur'));spans[i]?.classList.add('cur');
+   const word=segs[i].t;
+   if($('#engine').value==='gemini'){
+    const k=word.toLowerCase()+'|'+who;if(!wordItems.has(k))wordItems.set(k,{text:word,who});
+    const url=await geminiTTS(wordItems.get(k));await playUrl(url,id,0.85);
+   }else await sayBrowser(word,id,who,0.7);
+   if(id===playId)await sleep(650);
+  }
+ }catch(e){status('逐字朗讀失敗：'+e.message)}
+ finally{
+  if(p)p.textContent=item.text;
+  item.wbtn?.classList.remove('on');if(item.wbtn)item.wbtn.querySelector('span').textContent='逐字慢念';
+  if(wordRun===item)wordRun=null;if(id===playId)$('#stopBtn').hidden=true;
+ }
+}
+let wordRun=null;
 function actions(item){
  const wrap=el('div');const row=el('div','acts');
  row.appendChild(playBtn(item));
+ if(item.el){const w=el('button','play');w.type='button';w.innerHTML='<span>逐字慢念</span>';w.onclick=()=>speakWords(item);item.wbtn=w;row.appendChild(w)}
  const r=el('button','play');r.type='button';r.innerHTML=MIC+'<span>跟讀</span>';r.onclick=()=>practice(item);item.rbtn=r;
  if(prac?.item===item){r.classList.add('recing');r.querySelector('span').textContent='錄音中，按此結束'}
  row.appendChild(r);wrap.appendChild(row);
