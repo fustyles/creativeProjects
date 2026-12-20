@@ -69,6 +69,8 @@ textarea{resize:vertical}
    <div class="chips" id="presets"></div>
    <label>場景<textarea id="scene" rows="2" placeholder="例：在東京的拉麵店點餐"></textarea></label>
    <label>對話對象<input type="text" id="role" placeholder="例：親切的店員"></label>
+   <label class="chk"><input type="checkbox" id="swap"> 角色互換：改由我扮演「對話對象」</label>
+   <label id="aiRoleWrap" hidden>AI 扮演<input type="text" id="aiRole" placeholder="留空由 AI 自動決定，例：客人"></label>
    <div class="row">
     <label>對象語言<select id="target"></select></label>
     <label>我的母語<select id="native"></select></label>
@@ -262,8 +264,8 @@ const pre=$('#presets');
 PRESETS.forEach(p=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];b.onclick=()=>{$('#scene').value=p[1];$('#role').value=p[2];save()};pre.appendChild(b)});
 
 /* ---------- 設定儲存 ---------- */
-const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','bVoiceMe','gVoice','gVoiceMe','rate','pitchThem','pitchMe','micLang','sttMode','phonFmt'];
-const CHECKS=['voiceOn','userVoice','autoSend','remember'];
+const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','bVoiceMe','gVoice','gVoiceMe','rate','pitchThem','pitchMe','micLang','sttMode','phonFmt','aiRole'];
+const CHECKS=['voiceOn','userVoice','autoSend','remember','swap'];
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function save(){const o={};FIELDS.forEach(f=>o[f]=$('#'+f).value);CHECKS.forEach(f=>o[f]=$('#'+f).checked);LS.set('sc_cfg',JSON.stringify(o));
  if($('#remember').checked)LS.set('sc_key',$('#key').value);else LS.del('sc_key');syncUI()}
@@ -282,7 +284,8 @@ function syncUI(){
  $('#rateVal').textContent=(+$('#rate').value).toFixed(1)+'×';
  const g=$('#engine').value==='gemini';$('#gVoiceWrap').hidden=$('#gTry').hidden=!g;$('#bVoiceWrap').hidden=$('#bTry').hidden=$('#bPitch').hidden=g;
  $('#pThemVal').textContent=(+$('#pitchThem').value).toFixed(1);$('#pMeVal').textContent=(+$('#pitchMe').value).toFixed(1);
- $('#chatTitle').textContent=($('#role').value||'對話對象')+'・'+LANGS.find(l=>l[0]===$('#target').value)[1];
+ const sw=$('#swap').checked;$('#aiRoleWrap').hidden=!sw;
+ $('#chatTitle').textContent=(sw?'我扮演：'+($('#role').value||'對話對象')+'｜AI：'+($('#aiRole').value||'自動'):($('#role').value||'對話對象'))+'・'+LANGS.find(l=>l[0]===$('#target').value)[1];
 }
 
 /* ---------- 瀏覽器聲音清單 ---------- */
@@ -315,6 +318,9 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 
 function playBtn(item){const b=el('button','play');b.type='button';b.innerHTML=SPK+'<span>播放</span>';b.onclick=()=>speak([item]);item.btn=b;return b}
+/* 角色互換：AI 扮演的角色名稱 */
+let aiName='';
+function aiLabel(){return $('#swap').checked?($('#aiRole').value.trim()||aiName||'對方'):($('#role').value||'對話對象')}
 function tlP(cls,text){const p=el('p',cls+' tl',text);p.lang=$('#target').value;p.dataset.src=text;return p}
 function renderTurn(t){
  if(!t.node){t.node=el('article','turn');log.appendChild(t.node)}
@@ -331,7 +337,7 @@ function renderTurn(t){
   n.appendChild(me);n.appendChild(el('hr','dash'));
  }
  const th=el('div','them');
- th.appendChild(el('div','who',$('#role').value||'對話對象'));
+ th.appendChild(el('div','who',t.partner||aiLabel()));
  if(t.error){th.appendChild(el('p','err','發生錯誤：'+t.error))}
  else if(!t.replyT){th.appendChild(el('p','wait','思考中…'))}
  else{
@@ -349,7 +355,9 @@ function sysPrompt(){
  const lv={beginner:'a beginner: use short, simple sentences and very common words',intermediate:'an intermediate learner: natural everyday speech',advanced:'an advanced learner: natural, idiomatic native speech'}[$('#level').value];
  return `You are a conversation partner in a spoken language-practice role-play.
 Scene: ${$('#scene').value||'a casual everyday conversation'}
-Your role: ${$('#role').value||'a friendly local person'}
+${$('#swap').checked
+?`ROLE SWAP: the learner is playing "${$('#role').value||'the service staff'}" and must speak as that person. You play ${$('#aiRole').value.trim()?`"${$('#aiRole').value.trim()}"`:`the natural counterpart of "${$('#role').value||'the service staff'}" in this scene (for example the customer, guest, patient, passenger or job applicant); choose it yourself and keep it consistent`}. Treat the learner as that role: come to them with requests, questions and needs, so they practise what someone in their role would say.`
+:`Your role: ${$('#role').value||'a friendly local person'}`}
 Target language: ${tg} (${$('#target').value}). The learner is ${lv}. The learner's native language is ${nt}.
 Rules:
 - Stay in character. reply_in_target must be ONLY in ${tg}, 1-3 short sentences that sound natural when spoken aloud. No markdown, emojis, romanization or stage directions.
@@ -361,9 +369,10 @@ Fill the JSON fields:
 - input_language: BCP-47 code of the learner's message language.
 - user_text_in_target: a natural ${tg} rendering of user_text_polished. If it was already in ${tg}, give a corrected, natural version (identical if already correct).
 - reply_in_target: your in-character reply.
+- partner_name: the name of the role YOU are playing, 2-6 words, written in ${nt} (e.g. 客人).
 - reply_in_user_language: a faithful translation of reply_in_target into the language of the learner's message; if that language is ${tg}, translate into ${nt} instead.`;
 }
-const SCHEMA={type:'OBJECT',properties:{user_transcript:{type:'STRING'},user_text_polished:{type:'STRING'},input_language:{type:'STRING'},user_text_in_target:{type:'STRING'},reply_in_target:{type:'STRING'},reply_in_user_language:{type:'STRING'}},required:['user_transcript','user_text_polished','input_language','user_text_in_target','reply_in_target','reply_in_user_language'],propertyOrdering:['user_transcript','user_text_polished','input_language','user_text_in_target','reply_in_target','reply_in_user_language']};
+const SCHEMA={type:'OBJECT',properties:{user_transcript:{type:'STRING'},user_text_polished:{type:'STRING'},input_language:{type:'STRING'},user_text_in_target:{type:'STRING'},reply_in_target:{type:'STRING'},reply_in_user_language:{type:'STRING'},partner_name:{type:'STRING'}},required:['user_transcript','user_text_polished','input_language','user_text_in_target','reply_in_target','reply_in_user_language','partner_name'],propertyOrdering:['user_transcript','user_text_polished','input_language','user_text_in_target','reply_in_target','reply_in_user_language','partner_name']};
 
 /* 清理金鑰：全形轉半形，移除空白、換行與看不見的字元 */
 function cleanKey(){
@@ -412,7 +421,8 @@ async function send({text,audio,opening,helped}){
   if(audio)history[history.length-1]={role:'user',parts:[{text:o.user_transcript||''}]};
   history.push({role:'model',parts:[{text:JSON.stringify(o)}]});
   if(!opening){t.raw=o.user_transcript||text||'';t.user=(o.user_text_polished||'').trim()||t.raw;t.userT=o.user_text_in_target}
-  t.replyT=o.reply_in_target;t.replyU=o.reply_in_user_language;t.data=o;
+  if($('#swap').checked&&o.partner_name)aiName=o.partner_name.trim();
+  t.partner=aiLabel();t.replyT=o.reply_in_target;t.replyU=o.reply_in_user_language;t.data=o;
   renderTurn(t);status('');
   if($('#voiceOn').checked){const q=[];if($('#userVoice').checked&&t.ui)q.push(t.ui);q.push(t.ri);speak(q)}
  }catch(e){
@@ -813,6 +823,7 @@ function submit(){const v=$('#input').value.trim();if(!v||busy)return;$('#input'
 $('#sendBtn').onclick=submit;
 $('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}});
 $('#opener').onclick=()=>send({opening:true});
+$('#swap').addEventListener('change',()=>{aiName='';if(turns.length)status('角色已切換，建議按「清除」重新開始，對話才不會混淆')});
 function syncOpener(){$('#opener').textContent=turns.length?'請對方接著說':'請對方先開口'}
 /* 幫我說下一句：由 AI 以使用者的身分想一句，用母語送出，再照常翻成外語 */
 const LSCHEMA={type:'OBJECT',properties:{line:{type:'STRING'}},required:['line']};
@@ -821,13 +832,14 @@ $('#helpBtn').onclick=async()=>{
  if(busy||helping)return;
  if(!cleanKey()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return}
  helping=true;$('#helpBtn').disabled=true;status('幫你想下一句…');
- const role=$('#role').value||'the other person',nt=langName($('#native').value);
- const convo=turns.filter(t=>t.replyT).map(t=>(t.opening?'':`Learner: ${t.userT}\n`)+`${role}: ${t.replyT}`).join('\n');
- const prompt=`A language learner is in a role-play. Scene: ${$('#scene').value||'a casual everyday conversation'}. The other person is: ${role}.
+ const sw=$('#swap').checked,nt=langName($('#native').value);
+ const role=sw?(aiLabel()):($('#role').value||'the other person');
+ const convo=turns.filter(t=>t.replyT).map(t=>(t.opening?'':`Learner: ${t.userT}\n`)+`${t.partner||role}: ${t.replyT}`).join('\n');
+ const prompt=`A language learner is in a role-play. Scene: ${$('#scene').value||'a casual everyday conversation'}. ${sw?`The learner is playing "${$('#role').value||'the service staff'}"; the other person is: ${role}.`:`The other person is: ${role}.`}
 Conversation so far:
 ${convo||'(nothing yet; the learner speaks first)'}
 
-Write the learner's next line, as the learner's own character in this scene, so the conversation keeps going: answer what was asked if anything was asked, then add a detail or ask a related follow-up question. Never close or wind down the conversation (no goodbyes, no "that's all", no plain "thank you"). One or two short, natural sentences, written in ${nt}. Return only that line in "line".`;
+Write the learner's next line, as ${sw?`"${$('#role').value||'the service staff'}"`:'the learner\'s own character'} in this scene, so the conversation keeps going: answer what was asked if anything was asked, then add a detail or ask a related follow-up question. Never close or wind down the conversation (no goodbyes, no "that's all", no plain "thank you"). One or two short, natural sentences, written in ${nt}. Return only that line in "line".`;
  try{
   const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:LSCHEMA}});
   const o=JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
@@ -837,10 +849,9 @@ Write the learner's next line, as the learner's own character in this scene, so 
  finally{helping=false;$('#helpBtn').disabled=false}
 };
 $('#clearBtn').onclick=()=>{stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));turns=[];
- log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>';syncOpener()};
+ aiName='';log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>';syncOpener()};
 function transcript(){
- const role=$('#role').value||'對方';
- return turns.filter(t=>t.replyT).map(t=>(t.opening?'':`我：${t.user}\n${t.userT}\n--------------------------------------------------\n`)+`${role}：${t.replyU}\n${t.replyT}`).join('\n\n');
+ return turns.filter(t=>t.replyT).map(t=>(t.opening?'':`我：${t.user}\n${t.userT}\n--------------------------------------------------\n`)+`${t.partner||aiLabel()}：${t.replyU}\n${t.replyT}`).join('\n\n');
 }
 $('#copyBtn').onclick=async()=>{
  const txt=transcript();if(!txt){status('目前沒有對話可複製');return}
@@ -905,13 +916,13 @@ $('#audioBtn').onclick=async()=>{
 /* ---------- 備份與匯入 ---------- */
 $('#ioMenu .pop').addEventListener('click',e=>{if(e.target.closest('button'))$('#ioMenu').open=false});
 document.addEventListener('click',e=>{if(!e.target.closest('#ioMenu'))$('#ioMenu').open=false});
-const BK_FIELDS=['scene','role','target','native','level'];
+const BK_FIELDS=['scene','role','target','native','level','aiRole'];
 $('#backupBtn').onclick=()=>{
  const done=turns.filter(t=>t.replyT);
  if(!done.length){status('目前沒有對話可備份');return}
  const data={app:'speaking-coach',version:1,settings:{},history,
-  turns:done.map(t=>({opening:!!t.opening,helped:!!t.helped,user:t.user||'',raw:t.raw||'',userT:t.userT||'',replyT:t.replyT,replyU:t.replyU||''}))};
- BK_FIELDS.forEach(f=>data.settings[f]=$('#'+f).value);
+  turns:done.map(t=>({opening:!!t.opening,helped:!!t.helped,user:t.user||'',raw:t.raw||'',userT:t.userT||'',replyT:t.replyT,replyU:t.replyU||'',partner:t.partner||''}))};
+ BK_FIELDS.forEach(f=>data.settings[f]=$('#'+f).value);data.settings.swap=$('#swap').checked;data.aiName=aiName;
  const name=('對話備份_'+($('#role').value||'練習')).replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40)+'.json';
  download(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}),name);
  status('已匯出備份：'+name+'（不含 API Key）');
@@ -925,11 +936,12 @@ $('#importFile').onchange=async()=>{
   if(busy||exporting){status('請等目前的工作完成後再匯入');return}
   stopAudio();if(prac)stopPractice();
   BK_FIELDS.forEach(k=>{const v=d.settings?.[k];if(typeof v==='string'){const e=$('#'+k);if(e.tagName!=='SELECT'||[...e.options].some(o=>o.value===v))e.value=v}});
+  if(typeof d.settings?.swap==='boolean')$('#swap').checked=d.settings.swap;aiName=typeof d.aiName==='string'?d.aiName:'';
   fillVoices();save();
   turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));
   history=d.history.filter(h=>h&&(h.role==='user'||h.role==='model')&&Array.isArray(h.parts));
   log.innerHTML='';
-  turns=d.turns.filter(t=>t&&typeof t.replyT==='string').map(t=>({opening:!!t.opening,helped:!!t.helped,user:String(t.user||''),raw:String(t.raw||''),userT:String(t.userT||''),replyT:t.replyT,replyU:String(t.replyU||'')}));
+  turns=d.turns.filter(t=>t&&typeof t.replyT==='string').map(t=>({opening:!!t.opening,helped:!!t.helped,user:String(t.user||''),raw:String(t.raw||''),userT:String(t.userT||''),replyT:t.replyT,replyU:String(t.replyU||''),partner:String(t.partner||'')}));
   turns.forEach(renderTurn);syncOpener();
   status(`已匯入 ${turns.length} 輪對話，可以接著聊了`);
  }catch(e){status('匯入失敗：'+(e instanceof SyntaxError?'檔案格式不正確':e.message))}
@@ -937,7 +949,7 @@ $('#importFile').onchange=async()=>{
 $('#exportBtn').onclick=()=>{
  const body=transcript();if(!body){status('目前沒有對話可匯出');return}
  const tl=LANGS.find(l=>l[0]===$('#target').value)[1],nl=LANGS.find(l=>l[0]===$('#native').value)[1];
- const head=`外語口說陪練｜對話紀錄\n場景：${$('#scene').value||'（未填）'}\n對話對象：${$('#role').value||'（未填）'}\n語言：${tl}／${nl}\n==================================================\n\n`;
+ const head=`外語口說陪練｜對話紀錄\n場景：${$('#scene').value||'（未填）'}\n${$('#swap').checked?`我扮演：${$('#role').value||'（未填）'}\nAI 扮演：${aiLabel()}`:`對話對象：${$('#role').value||'（未填）'}`}\n語言：${tl}／${nl}\n==================================================\n\n`;
  const txt='\uFEFF'+(head+body+'\n').replace(/\n/g,'\r\n');
  const name=('對話紀錄_'+($('#role').value||'練習')).replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40)+'.txt';
  const url=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
