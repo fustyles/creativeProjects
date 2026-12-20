@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>外語口說陪練</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Inter:wght@400;600;700&family=Noto+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 安靜、專注的練習室；IDEA: 雙語對照的會話手冊；LAYOUT: 左設定、右對話，手機上下堆疊 */
 :root{color-scheme:light dark;
@@ -77,6 +77,11 @@ textarea{resize:vertical}
     <select id="level"><option value="beginner">初級：短句、常用字</option><option value="intermediate" selected>中級：自然日常語速</option><option value="advanced">高級：道地用語</option></select>
    </label>
 
+   <label>音標格式
+    <select id="phonFmt"><option value="kk">KK 音標</option><option value="ipa">國際音標 IPA</option></select>
+   </label>
+   <p class="hint">按句子旁的「音標」顯示。KK 只適用美式英文；英式英文一律用 IPA，其他語言顯示假名、拼音或羅馬拼音。</p>
+
    <div class="sec">語音</div>
    <label class="chk"><input type="checkbox" id="voiceOn" checked> 以語音朗讀回覆</label>
    <label class="chk"><input type="checkbox" id="userVoice"> 回覆前先朗讀我那句的外語翻譯</label>
@@ -117,6 +122,13 @@ textarea{resize:vertical}
 .them{justify-self:start;max-width:88%;background:var(--them);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:11px 14px}
 .me p,.them p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .me .a{font-weight:600}
+.rw{display:inline-flex;flex-direction:column;align-items:center;vertical-align:top;line-height:1.3;margin:0 1px 4px}
+.rw .ph,.rw .sp,.lk,.phLegend{user-select:none;-webkit-user-select:none}
+.rw .ph{font:400 13px/1.3 "Noto Sans","Lucida Sans Unicode","Arial Unicode MS",sans-serif;color:var(--brand);white-space:nowrap}
+.rw .sp{font:500 12px/1.3 "Noto Sans","Lucida Sans Unicode",sans-serif;color:var(--accent);white-space:nowrap}
+.rw.weak .wd{color:var(--mute);text-decoration:underline dotted;text-underline-offset:3px}
+.lk{color:var(--accent);font-weight:700;align-self:flex-start;margin:0 1px}
+.phLegend{font-size:12px;color:var(--mute);margin:6px 0 0}.phLegend b{color:var(--accent)}
 .tl .wd.cur{background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:4px;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 24%,transparent)}
 .rawBtn{display:block;border:0;background:none;padding:2px 0;font-size:12px;color:var(--mute);text-align:start;cursor:pointer}.rawBtn:hover{color:var(--brand)}
 .gtag{font-size:12px;font-weight:700;color:var(--brand);margin-bottom:2px}
@@ -250,7 +262,7 @@ const pre=$('#presets');
 PRESETS.forEach(p=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];b.onclick=()=>{$('#scene').value=p[1];$('#role').value=p[2];save()};pre.appendChild(b)});
 
 /* ---------- 設定儲存 ---------- */
-const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','bVoiceMe','gVoice','gVoiceMe','rate','pitchThem','pitchMe','micLang','sttMode'];
+const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','bVoiceMe','gVoice','gVoiceMe','rate','pitchThem','pitchMe','micLang','sttMode','phonFmt'];
 const CHECKS=['voiceOn','userVoice','autoSend','remember'];
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function save(){const o={};FIELDS.forEach(f=>o[f]=$('#'+f).value);CHECKS.forEach(f=>o[f]=$('#'+f).checked);LS.set('sc_cfg',JSON.stringify(o));
@@ -303,7 +315,7 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 
 function playBtn(item){const b=el('button','play');b.type='button';b.innerHTML=SPK+'<span>播放</span>';b.onclick=()=>speak([item]);item.btn=b;return b}
-function tlP(cls,text){const p=el('p',cls+' tl',text);p.lang=$('#target').value;return p}
+function tlP(cls,text){const p=el('p',cls+' tl',text);p.lang=$('#target').value;p.dataset.src=text;return p}
 function renderTurn(t){
  if(!t.node){t.node=el('article','turn');log.appendChild(t.node)}
  const n=t.node;n.innerHTML='';
@@ -472,7 +484,7 @@ function checkSel(){
  const s=getSelection(),txt=(s&&s.rangeCount?s.toString():'').trim().replace(/\s+/g,' ');
  const node=s?.anchorNode,e=node&&(node.nodeType===3?node.parentElement:node),tl=e?.closest?.('.tl');
  if(!txt||txt.length>80||!tl||!(log.contains(tl)||dict.contains(tl))){if(Date.now()-menuTap>800)lookBtn.hidden=true;return}
- pick={word:txt,ctx:tl.textContent};
+ pick={word:txt,ctx:tl.dataset.src||tl.textContent};
  const r=s.getRangeAt(0).getBoundingClientRect();
  $('#selWord').textContent='「'+txt+'」';lookBtn.hidden=false;
  const w=lookBtn.offsetWidth;
@@ -556,11 +568,85 @@ function segWords(text,lang){
  if(window.Intl?.Segmenter)return [...new Intl.Segmenter(lang,{granularity:'word'}).segment(text)].map(x=>({t:x.segment,w:!!x.isWordLike}));
  return text.split(/(\s+)/).filter(Boolean).map(t=>({t,w:/[\p{L}\p{N}]/u.test(t)}));
 }
+/* ---------- 音標：逐字對齊，標出弱讀與連音 ---------- */
+const PSCHEMA={type:'OBJECT',properties:{words:{type:'ARRAY',items:{type:'OBJECT',properties:{
+ word:{type:'STRING'},ipa:{type:'STRING'},ipa_spoken:{type:'STRING'},kk:{type:'STRING'},kk_spoken:{type:'STRING'},weak:{type:'BOOLEAN'},link_next:{type:'BOOLEAN'}},
+ required:['word','ipa','ipa_spoken','kk','kk_spoken','weak','link_next'],propertyOrdering:['word','ipa','ipa_spoken','kk','kk_spoken','weak','link_next']}}},required:['words']};
+const phonItems=new Set();
+async function togglePhon(item){
+ const lang=$('#target').value;
+ if(item.phonOn){item.phonOn=false;phonItems.delete(item);setPhonBtn(item);if(item.el)item.el.textContent=item.text;if(item.legend)item.legend.hidden=true;return}
+ if(!item.phon||item.phon.lang!==lang){
+  if(!cleanKey()){status('請先填入 Gemini API Key');return}
+  setPhonBtn(item,'查詢音標中…');
+  try{item.phon={lang,words:await fetchPhon(item.text,lang)}}
+  catch(e){status('音標查詢失敗：'+e.message);setPhonBtn(item);return}
+ }
+ item.phonOn=true;phonItems.add(item);setPhonBtn(item);renderPhon(item);
+}
+function setPhonBtn(item,busyTxt){const b=item.pbtn;if(!b)return;b.disabled=!!busyTxt;b.classList.toggle('on',!!item.phonOn);
+ b.querySelector('span').textContent=busyTxt||(item.phonOn?'隱藏音標':'音標')}
+async function fetchPhon(text,lang){
+ const tg=langName(lang),en=lang.startsWith('en'),us=lang==='en-US';
+ const prompt=`Give the pronunciation of this ${tg} sentence, word by word, for a language learner.
+Sentence: "${text}"
+Return "words": one entry per word, in the exact order they appear, skipping punctuation. "word" must be copied exactly as written in the sentence (keep contractions such as I'm or don't as one word).
+${en?`Accent: ${us?'General American':'British (RP)'}.
+- ipa: the dictionary (citation) pronunciation in IPA with stress marks (ˈ ˌ), no slashes.
+- ipa_spoken: how the word is actually pronounced in natural connected speech in THIS sentence (weak forms and reductions such as to→tə, and→ən, can→kən, flapping); same as ipa if unchanged. No slashes.
+- kk: ${us?'the same dictionary pronunciation written in KK phonetic symbols (Kenyon & Knott, as taught in Taiwan schools), using ˋ for primary and ˏ for secondary stress, no brackets.':'empty string.'}
+- kk_spoken: ${us?'the connected-speech form in KK symbols, no brackets; same as kk if unchanged.':'empty string.'}
+- weak: true if the word is normally pronounced in its weak/reduced form here.
+- link_next: true if, in natural speech, this word links smoothly into the next word (e.g. consonant followed by a vowel: "pick it up", or same consonants).`
+:`- ipa: the reading of the word (Japanese: hiragana reading then romaji in parentheses; Chinese: pinyin with tone marks; Korean: revised romanization; other languages: IPA without slashes).
+- ipa_spoken: the reading as actually pronounced in this sentence (e.g. sound changes, liaison); same as ipa if unchanged.
+- kk and kk_spoken: empty strings.
+- weak: true only for clearly reduced function words; otherwise false.
+- link_next: true if the word links into the next word (e.g. French liaison or enchaînement); otherwise false.`}`;
+ const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:PSCHEMA}});
+ const o=JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
+ return Array.isArray(o.words)?o.words:[];
+}
+const strip=x=>String(x||'').trim().replace(/^[\/\[]+|[\/\]]+$/g,'');
+function renderPhon(item){
+ const p=item.el;if(!p||!item.phon)return;
+ const lang=item.phon.lang,en=lang.startsWith('en'),useKK=$('#phonFmt').value==='kk'&&lang==='en-US';
+ const wrapT=x=>!x?'':en?(useKK?'['+x+']':'/'+x+'/'):x;
+ const segs=segWords(item.text,lang),list=item.phon.words.slice(),norm=x=>String(x).toLowerCase().replace(/[’']/g,"'").replace(/[^\p{L}\p{N}']/gu,'');
+ p.textContent='';item.segSpans=[];let k=0,anyWeak=false,anyLink=false,pendingLink=false;
+ segs.forEach((sg,i)=>{
+  if(!sg.w){
+   if(pendingLink&&/^\s+$/.test(sg.t)){p.appendChild(el('span','lk','‿'));pendingLink=false;return}
+   pendingLink=false;p.appendChild(document.createTextNode(sg.t));return}
+  let e=null;
+  for(let j=k;j<Math.min(list.length,k+4);j++){if(norm(list[j].word)===norm(sg.t)){e=list[j];k=j+1;break}}
+  const rw=el('span','rw'),w=el('span','wd',sg.t);rw.appendChild(w);item.segSpans[i]=w;
+  if(e){
+   const d=strip(useKK&&e.kk?e.kk:e.ipa),sp=strip(useKK&&e.kk?e.kk_spoken:e.ipa_spoken);
+   rw.appendChild(el('span','ph',wrapT(d)));
+   if(sp&&sp!==d){rw.appendChild(el('span','sp',wrapT(sp)));}
+   if(e.weak){rw.classList.add('weak');anyWeak=true}
+   if(e.link_next){pendingLink=true;anyLink=true}
+  }
+  p.appendChild(rw);
+ });
+ if(item.legend){
+  item.legend.textContent='';
+  item.legend.append(en&&!useKK&&$('#phonFmt').value==='kk'?'英式英文以 IPA 顯示。':'');
+  if(anyWeak||anyLink||en){
+   item.legend.append('藍字：字典音標　');const b=el('b',null,'橘字');item.legend.append(b,'：句中實際念法');
+   if(anyWeak)item.legend.append('　灰色虛線：弱讀');if(anyLink)item.legend.append('　‿：連音');
+  }
+  item.legend.hidden=false;
+ }
+}
+$('#phonFmt').addEventListener('change',()=>phonItems.forEach(it=>{if(it.phonOn&&it.el&&document.contains(it.el))renderPhon(it)}));
 async function speakWords(item){
  const running=wordRun===item;stopAudio();if(running)return;
  const id=playId,lang=$('#target').value,who=item.who||'them',p=item.el,segs=segWords(item.text,lang);
  const spans=[];
- if(p){p.textContent='';segs.forEach(sg=>{const sp=el('span',sg.w?'wd':null,sg.t);p.appendChild(sp);spans.push(sp)})}
+ if(p&&item.phonOn&&item.phon&&item.phon.lang===lang){renderPhon(item);spans.push(...item.segSpans)}
+ else if(p){p.textContent='';segs.forEach(sg=>{const sp=el('span',sg.w?'wd':null,sg.t);p.appendChild(sp);spans.push(sp)})}
  wordRun=item;item.wbtn?.classList.add('on');if(item.wbtn)item.wbtn.querySelector('span').textContent='停止逐字';$('#stopBtn').hidden=false;
  try{
   for(let i=0;i<segs.length;i++){
@@ -575,7 +661,7 @@ async function speakWords(item){
   }
  }catch(e){status('逐字朗讀失敗：'+e.message)}
  finally{
-  if(p)p.textContent=item.text;
+  if(p){if(item.phonOn&&item.phon)renderPhon(item);else p.textContent=item.text}
   item.wbtn?.classList.remove('on');if(item.wbtn)item.wbtn.querySelector('span').textContent='逐字慢念';
   if(wordRun===item)wordRun=null;if(id===playId)$('#stopBtn').hidden=true;
  }
@@ -584,11 +670,14 @@ let wordRun=null;
 function actions(item){
  const wrap=el('div');const row=el('div','acts');
  row.appendChild(playBtn(item));
- if(item.el){const w=el('button','play');w.type='button';w.innerHTML='<span>逐字慢念</span>';w.onclick=()=>speakWords(item);item.wbtn=w;row.appendChild(w)}
+ if(item.el){const w=el('button','play');w.type='button';w.innerHTML='<span>逐字慢念</span>';w.onclick=()=>speakWords(item);item.wbtn=w;row.appendChild(w);
+  const pb=el('button','play'+(item.phonOn?' on':''));pb.type='button';pb.innerHTML='<span>'+(item.phonOn?'隱藏音標':'音標')+'</span>';pb.onclick=()=>togglePhon(item);item.pbtn=pb;row.appendChild(pb);
+  item.legend=el('p','phLegend');item.legend.hidden=true;wrap.appendChild(item.legend)}
  const r=el('button','play');r.type='button';r.innerHTML=MIC+'<span>跟讀</span>';r.onclick=()=>practice(item);item.rbtn=r;
  if(prac?.item===item){r.classList.add('recing');r.querySelector('span').textContent='錄音中，按此結束'}
  row.appendChild(r);wrap.appendChild(row);
  item.fbNode=el('div');wrap.appendChild(item.fbNode);renderFb(item);
+ if(item.phonOn&&item.phon)renderPhon(item);
  return wrap;
 }
 function setRecBtn(item,state){const b=item.rbtn;if(!b)return;b.classList.toggle('recing',state==='rec');b.disabled=state==='busy';
