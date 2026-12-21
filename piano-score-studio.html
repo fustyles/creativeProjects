@@ -155,6 +155,26 @@ aside{background:var(--pane);border-left:1px solid var(--line);display:flex;flex
 .ai{display:none}.ai.on{display:block}
 .note{font-size:12.5px;color:var(--mute);line-height:1.55}
 .note code{background:var(--soft);padding:1px 4px;border-radius:4px;font-size:12px}
+.pane h4{font-size:14px;margin:14px 0 4px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pane h4 .note{font-weight:400}
+.seg.sm button{height:36px;font-size:13px}
+.seg button:disabled{color:#bbb;cursor:not-allowed}
+details.conn{border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0;background:var(--soft);color:var(--ink);font-size:14px}
+details.conn summary{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.conn summary span{font-size:12.5px;color:var(--mute)}
+.gcat{border:1px solid var(--line);border-radius:10px;margin:7px 0;background:#fff;color:var(--ink);font-size:14px}
+.gcat summary{padding:10px 12px;display:flex;justify-content:space-between;gap:10px;cursor:pointer;min-height:44px;align-items:center}
+.gcat summary b{font-size:14px;flex:none}
+.gcat summary span{font-size:12.5px;color:var(--acc);text-align:right}
+.gcat .gd{font-size:12.5px;color:var(--mute);padding:0 12px 8px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 10px 12px}
+.opt{border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:7px 9px;text-align:left;cursor:pointer;min-height:48px}
+.opt b{display:block;font-size:13.5px;font-weight:500}
+.opt small{display:block;font-size:11.5px;color:var(--mute);line-height:1.35}
+.opt.on{border-color:var(--acc);background:#fdecee;box-shadow:inset 0 0 0 1px var(--acc)}
+.opt.on b{color:var(--acc)}
+details.pv{margin:6px 0}
+#gPrev{white-space:pre-wrap;font-size:12px;background:var(--soft);padding:10px;border-radius:8px;max-height:320px;overflow:auto;color:var(--ink)}
 #aiStat{margin-top:10px;font-size:13px;min-height:20px}
 #aiStat.err{color:var(--acc)}
 #iPrev{max-width:100%;max-height:180px;display:none;margin-top:8px;border:1px solid var(--line);border-radius:6px}
@@ -286,48 +306,36 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
     </section>
 
     <section class="pane" id="p-ai">
-      <h3>連線設定</h3>
-      <label>Gemini API 金鑰<input type="password" id="gkey" autocomplete="off" placeholder="AIza…"></label>
-      <label class="ck"><input type="checkbox" id="gRemember"> 記住金鑰（只存在這個瀏覽器）</label>
-      <div class="row">
-        <label>模型<input id="gmodel" list="gmodels" value="gemini-flash-latest"></label>
-        <button class="btn" id="gList" style="flex:0 0 auto">取得清單</button>
-      </div>
-      <datalist id="gmodels"><option value="gemini-flash-latest"><option value="gemini-pro-latest"><option value="gemini-flash-lite-latest"></datalist>
-      <div class="row">
-        <label>難度<select id="gDiff"><option>初學（單音旋律＋簡單低音）</option><option selected>初中級</option><option>中級</option><option>進階（豐富和聲與技巧）</option></select></label>
-        <label>創意度 <span id="gTempV">0.8</span><input type="range" id="gTemp" min="0" max="1.5" step="0.1" value="0.8"></label>
-      </div>
-      <p class="note">金鑰可在 Google AI Studio 免費申請。要求會直接從你的瀏覽器送到 Google，不經過其他伺服器。</p>
+      <details id="gConn" class="conn">
+        <summary><b>Gemini 連線設定</b><span id="gConnS"></span></summary>
+        <label>Gemini API 金鑰<input type="password" id="gkey" autocomplete="off" placeholder="AIza…"></label>
+        <label class="ck"><input type="checkbox" id="gRemember"> 記住金鑰（只存在這個瀏覽器）</label>
+        <div class="row">
+          <label>模型<input id="gmodel" list="gmodels" value="gemini-flash-latest"></label>
+          <button class="btn" id="gList" style="flex:0 0 auto">取得清單</button>
+        </div>
+        <datalist id="gmodels"><option value="gemini-flash-latest"><option value="gemini-pro-latest"><option value="gemini-flash-lite-latest"></datalist>
+        <label>創意度 <span id="gTempV">0.8</span>（低＝穩定保守，高＝大膽多變）<input type="range" id="gTemp" min="0" max="1.5" step="0.1" value="0.8"></label>
+        <p class="note">金鑰可在 Google AI Studio 免費申請。要求會直接從你的瀏覽器送到 Google，不經過其他伺服器。</p>
+      </details>
 
       <div class="seg" id="aiSeg">
-        <button data-ai="compose" class="on">作曲</button>
-        <button data-ai="arrange">改編／創作</button>
+        <button data-ai="make" class="on">創作／改編</button>
         <button data-ai="image">圖片辨識</button>
         <button data-ai="lyric">填詞</button>
       </div>
 
-      <div class="ai on" id="ai-compose">
-        <label>想要什麼樣的曲子？<textarea id="cPrompt" placeholder="例：一首溫暖的生日歌，旋律好記，適合小朋友彈"></textarea></label>
-        <div class="row">
-          <label>風格<select id="cStyle"><option>流行抒情</option><option>古典</option><option>爵士</option><option>鋼琴輕音樂</option><option>華爾滋</option><option>兒歌</option><option>中國風（五聲音階）</option><option>電影配樂</option><option>拉格泰姆</option><option>由 AI 決定</option></select></label>
-          <label>小節數<input type="number" id="cBars" min="4" max="96" value="16"></label>
-        </div>
-        <div class="row">
-          <label>拍號<select id="cTs"><option value="">由 AI 決定</option><option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option></select></label>
-          <label>調性<select id="cKey"><option value="">由 AI 決定</option><option>C 大調</option><option>G 大調</option><option>D 大調</option><option>F 大調</option><option>降 B 大調</option><option>降 E 大調</option><option>A 小調</option><option>E 小調</option><option>D 小調</option></select></label>
-        </div>
-        <label class="ck"><input type="checkbox" id="cLyr"> 同時填上歌詞</label>
-        <button class="btn ac w" id="cGo">讓 Gemini 作曲</button>
-      </div>
-
-      <div class="ai" id="ai-arrange">
+      <div class="ai on" id="ai-make">
+        <div class="seg sm" id="mkMode"><button data-mk="edit" class="on">改編目前曲譜</button><button data-mk="new">重新創作</button></div>
         <p class="note" id="aHint"></p>
-        <div class="chips" id="aChips">
-          <button>簡化成初學版</button><button>增加難度與裝飾音</button><button>改成爵士和聲與搖擺節奏</button><button>改成古典風格（阿爾貝提低音）</button><button>改成抒情流行（分解和弦）</button><button>改成 3/4 華爾滋</button><button>改成小調、帶點憂傷</button><button>只重新編配左手</button><button>加上前奏與尾奏</button>
-        </div>
-        <label>要求<textarea id="aPrompt" placeholder="有曲譜時寫改編方向；沒曲譜時寫想要的曲子，例：輕快的爵士華爾滋"></textarea></label>
-        <label class="ck"><input type="checkbox" id="aKeepL" checked> 保留歌詞</label>
+        <h4>一鍵靈感</h4>
+        <div class="chips" id="gPresets"></div>
+        <label>用自己的話說說看（選填）<textarea id="aPrompt" placeholder="例：像下雨天坐在窗邊的感覺；或：副歌想要更有力量"></textarea></label>
+        <h4>細項設定 <span class="note">點開各項，看說明再選；沒選的交給 AI</span></h4>
+        <div id="gCats"></div>
+        <div><button class="btn" id="gRand">隨機配一組</button><button class="btn" id="gClr">清除所有選項</button></div>
+        <label class="ck"><input type="checkbox" id="aLyr"> <span id="aLyrT">保留原有歌詞</span></label>
+        <details class="pv"><summary>看看會送給 Gemini 的完整要求</summary><pre id="gPrev"></pre></details>
         <button class="btn ac w" id="aGo">讓 Gemini 改編</button>
       </div>
 
@@ -858,36 +866,214 @@ async function runAI(label,parts,after){
     aiBusy(false);$('aiStat').textContent=`完成：${score.notes.length} 個音符、${Math.ceil(endU()/mlen())} 小節。不滿意可按 ↶ 復原。`;msg('Gemini 已完成「'+label+'」')}
   catch(e){aiBusy(false);aiErr(e.message)}
 }
-const diff=()=>$('gDiff').value;
-$('cGo').onclick=()=>{const p=$('cPrompt').value.trim()||'一首旋律優美、好記的鋼琴小品';
-  runAI('Gemini 作曲中',[{text:`請創作一首全新的鋼琴曲（右手旋律＋左手伴奏）。
-需求：${p}
-風格：${$('cStyle').value}
-難度：${diff()}
-長度：約 ${clamp(+$('cBars').value||16,4,96)} 小節，要有完整的樂句結構（起承轉合）與明確的終止。
-${$('cTs').value?'拍號：'+$('cTs').value:''}
-${$('cKey').value?'調性：'+$('cKey').value:''}
-${$('cLyr').checked?'請同時依需求的主題為右手旋律填上繁體中文歌詞（lyric），一個起音一個字，句子要通順押韻。':'不需要歌詞。'}
-${FMT}`}])};
-document.querySelectorAll('#aChips button').forEach(b=>b.onclick=()=>{$('aPrompt').value=b.textContent});
-$('aGo').onclick=()=>{
-  const p=$('aPrompt').value.trim();
-  if(!score.notes.length){
-    runAI('目前沒有曲譜，Gemini 作曲中',[{text:`請創作一首全新的鋼琴曲（右手旋律＋左手伴奏）。
-需求：${p||'一首旋律優美、好記的鋼琴小品'}
-難度：${diff()}
-長度：若需求沒有指定，約 16 小節；要有完整的樂句結構與明確的終止。
-拍號：${score.ts.join('/')}（除非需求另有指定）
-${$('aKeepL').checked&&/詞|歌|lyric/i.test(p)?'請依需求為右手旋律填上繁體中文歌詞（lyric），一個起音一個字。':''}
-${FMT}`}]);return}
-  if(!p){aiErr('請輸入或點選改編要求');return}
-  runAI('Gemini 改編中',[{text:`以下是目前的鋼琴譜（JSON）：
+/* ---------- 引導式選項（創作／改編） ---------- */
+// 每個選項：[id, 白話名稱, 一句白話說明, 給 Gemini 的專業描述(選填)]
+const GUIDE=[
+ {id:'use',t:'用途',d:'這首曲子要用在哪裡？選了會自動影響氣氛和長短。',max:1,o:[
+  ['birthday','生日派對','歡樂、好跟著唱','用途是生日派對：歡樂、旋律簡單好跟唱、節奏有彈跳感'],
+  ['wedding','婚禮進場','溫馨浪漫又莊重','用途是婚禮進場：溫馨浪漫帶莊重感，速度穩定適合行進，結尾隆重'],
+  ['lullaby','睡前搖籃曲','輕柔、讓人放鬆想睡','用途是搖籃曲：非常輕柔，有 6/8 或 3/4 的搖晃感，音域集中，伴奏規律安靜'],
+  ['study','讀書工作背景','不搶戲、可以一直循環','用途是讀書或工作的背景音樂：情緒平穩、不突兀，旋律不過度搶耳，結尾能自然接回開頭循環'],
+  ['love','告白情歌','浪漫、甜蜜','用途是告白或情歌：浪漫甜美，副歌旋律深情好記'],
+  ['farewell','畢業離別','懷念、感動','用途是畢業或離別：懷念感動，後段情緒逐步推高'],
+  ['festival','節慶新年','熱鬧喜氣','用途是節慶或新年：熱鬧喜氣、節奏明快'],
+  ['game','遊戲配樂','有記憶點、可循環','用途是遊戲配樂：主題短而有記憶點，可無縫循環'],
+  ['video','影片配樂','有畫面感、情緒有起伏','用途是影片配樂：有畫面感，情緒有鋪陳與起伏'],
+  ['practice','鋼琴練習曲','專練一種技巧','用途是鋼琴練習曲：圍繞一種技巧（音階、分解和弦或雙手協調）反覆發展，同時保有音樂性'],
+  ['worship','詩歌禮拜','莊嚴、和聲飽滿','用途是詩歌或禮拜：莊嚴平穩，和聲飽滿，像聖詩的四部和聲']]},
+ {id:'mood',t:'情緒',d:'想讓聽的人有什麼感覺？最多選兩個。',max:2,o:[
+  ['happy','開心明亮','明亮、偏快、音偏高','開心明亮：大調、偏快速度、旋律音域偏高、輕快跳音與上行音型'],
+  ['warm','溫暖療癒','柔和、不急不徐','溫暖療癒：大調、中慢速、圓滑連貫、中音域、和聲柔和（可用加六、大七和弦）'],
+  ['romantic','浪漫甜蜜','柔情、流動','浪漫甜蜜：大七與九和弦色彩、流動的分解和弦伴奏、旋律有深情的長音'],
+  ['calm','平靜放鬆','慢、長音、變化少','平靜放鬆：慢速、長音多、和聲變化少、力度輕'],
+  ['sad','憂傷思念','偏暗、慢、音偏低','憂傷思念：小調、慢速、音域偏低、圓滑奏、下行音型'],
+  ['nostalgic','懷舊感動','又甜又帶點酸','懷舊感動：大調為主但穿插小調和弦（vi、iii），旋律回憶感、後段動人'],
+  ['epic','熱血激昂','快、厚實、越來越強','熱血激昂：快速、強力度、八度與厚實和弦、重音、上行模進推向高潮'],
+  ['mysterious','神秘懸疑','暗、有點不安','神秘懸疑：小調、半音進行、少量不協和音、低音域持續音'],
+  ['cute','可愛俏皮','跳躍、高音、短句','可愛俏皮：跳音、高音域、短樂句、附點節奏'],
+  ['solemn','莊嚴神聖','穩重、和弦飽滿','莊嚴神聖：慢而穩定、和弦飽滿、聖詩式的和聲進行'],
+  ['dreamy','夢幻空靈','高音、像飄在空中','夢幻空靈：高音域、寬廣分解和弦、和聲留白，像踩著延音踏板'],
+  ['tense','緊張刺激','快、重複、追逐感','緊張刺激：快速重複音、切分、小調、低音持續推進']]},
+ {id:'genre',t:'曲風',d:'像哪一類的音樂？',max:1,o:[
+  ['pop','流行抒情','像華語流行歌','流行抒情（華語流行歌風格）：主歌平穩、副歌開闊'],
+  ['classical','古典','乾淨工整，像莫札特','古典樂派風格（如莫札特小奏鳴曲）：樂句對稱工整、阿爾貝提低音、終止明確'],
+  ['romanticera','浪漫派','感情豐富，像蕭邦','浪漫派風格（如蕭邦、舒曼小品）：寬廣分解和弦伴奏、半音色彩、旋律歌唱性強'],
+  ['newage','鋼琴輕音樂','簡單溫柔，咖啡廳感','現代鋼琴輕音樂：簡潔重複的分解和弦、溫柔旋律、和聲色彩清新'],
+  ['anime','日系動畫','副歌爆發、很有畫面','日系動畫歌風格：王道進行、副歌爆發力強、旋律起伏大'],
+  ['chinese','中國風','五聲音階、古韻','中國風：以五聲音階（宮商角徵羽＝1 2 3 5 6）為主，少用 4 和 7；旋律多級進與倚音裝飾；左手可用五度、四度空心和弦或模仿古箏的琶音'],
+  ['jazz','爵士搖擺','搖擺節奏、時髦和弦','爵士搖擺：swing 節奏、七和弦與延伸音、切分'],
+  ['jazzballad','爵士抒情','慢、和弦很有味道','爵士抒情：慢速直拍、豐富的七、九和弦，旋律留白'],
+  ['bossa','巴薩諾瓦','輕鬆的巴西風','巴薩諾瓦：直拍八分音符、輕柔切分的左手、七和弦'],
+  ['ragtime','拉格泰姆','左手跳躍、俏皮','拉格泰姆：左手跨步（低音與和弦交替）、右手切分旋律'],
+  ['blues','藍調','慵懶、帶藍調音','藍調：十二小節藍調結構、藍調音（降三、降七）、三連音律動感'],
+  ['kids','兒歌','簡單重複、好唱','兒歌：旋律簡單重複、音域窄、節奏規律'],
+  ['waltz','華爾滋','三拍子舞曲','華爾滋：3/4 拍、左手「低音－和弦－和弦」'],
+  ['march','進行曲','有精神、步伐感','進行曲：2/4 或 4/4、附點節奏、左手「低音－和弦」交替、有力'],
+  ['film','電影配樂','史詩感、層層堆疊','電影配樂：主題鮮明、由簡入繁層層堆疊、和聲寬廣'],
+  ['baroque','巴洛克','左右手都有旋律','巴洛克風格（如巴赫小品）：兩聲部對位、左手也是旋律線、模進']]},
+ {id:'tempo',t:'速度',d:'整首曲子快或慢。',max:1,o:[
+  ['vslow','很慢','像冥想（約 50–60）','速度很慢，約 ♩=50–60'],
+  ['slow','慢','像抒情歌（約 60–76）','速度慢，約 ♩=60–76'],
+  ['mid','中等','像走路（約 80–100）','速度中等，約 ♩=80–100'],
+  ['brisk','輕快','像小跑步（約 108–126）','速度輕快，約 ♩=108–126'],
+  ['fast','快','熱鬧刺激（132 以上）','速度快，約 ♩=132–160']]},
+ {id:'meter',t:'拍子',d:'每小節的「強弱循環」。不確定就交給 AI。',max:1,o:[
+  ['m44','四拍','最常見，流行歌多半是','4/4 拍'],
+  ['m34','三拍','「蹦恰恰」，像華爾滋','3/4 拍'],
+  ['m24','二拍','「一二一二」，像進行曲','2/4 拍'],
+  ['m68','六八拍','搖搖晃晃，像船或搖籃','6/8 拍']]},
+ {id:'feel',t:'節奏感',d:'拍子裡面的「律動」，可多選。',max:3,o:[
+  ['straight','平穩整齊','每個音平均分配','節奏平穩規律的直拍'],
+  ['swing','搖擺','長短長短，爵士味','搖擺 swing 律動：八分音符長短交替（可用附點八分＋十六分近似記譜）'],
+  ['synco','切分','重音落在拍子中間，較帶勁','多用切分音，重音落在弱拍或半拍上'],
+  ['dotted','蹦跳','附點節奏，輕快活潑','多用附點節奏，彈跳感'],
+  ['flowing','流水般','音符連綿不斷','持續的八分或十六分音符流動'],
+  ['sparse','留白','音少、有呼吸感','音符較疏、樂句間留白呼吸']]},
+ {id:'melody',t:'旋律',d:'主旋律（右手）的樣子，可多選。',max:3,o:[
+  ['singable','好唱好記','多走相鄰的音、主題會重複','旋律以級進（相鄰音）為主、偶有跳進，短動機重複再變化，容易哼唱'],
+  ['dramatic','起伏很大','有大跳、戲劇性','旋律起伏大，適度使用六度、八度大跳，大跳後反向級進解決'],
+  ['narrow','音域窄','一個八度內，好彈好唱','旋律音域控制在約一個八度內'],
+  ['wide','音域寬廣','高低跨很大，很華麗','旋律音域寬廣（兩個八度以上）'],
+  ['motif','有個記憶點','一個小樂句反覆出現','有一個鮮明的短動機，全曲反覆出現並做變化'],
+  ['climax','有高潮','後段推到最高點','在全曲約三分之二處安排最高音與情緒高潮'],
+  ['ornament','加點綴','小小的裝飾音','以短的十六分音符寫出倚音、迴音等裝飾']]},
+ {id:'harmony',t:'和弦走向',d:'背後和弦怎麼走。看不懂就選「簡單基本」或交給 AI。',max:1,o:[
+  ['simple','簡單基本','只用最主要的三個和弦','以 I、IV、V 三個主要和弦為主'],
+  ['pop4','流行四和弦','最常見的流行歌走向','以 I–V–vi–IV 為主要和弦進行'],
+  ['canon','卡農進行','溫暖經典、婚禮常用','以卡農進行 I–V–vi–iii–IV–I–IV–V 為主'],
+  ['royal','王道進行','日系、華語副歌常用','副歌使用王道進行 IV–V–iii–vi'],
+  ['minor','小調抒情','憂傷但好聽','以小調進行 i–VI–III–VII 為主'],
+  ['circle','循環流暢','一環扣一環的感覺','使用五度圈進行（如 vi–ii–V–I）'],
+  ['jazz7','爵士和弦','七和弦、很有質感','使用 ii–V–I 與大七、屬七、小七和弦'],
+  ['blues12','藍調十二小節','經典藍調循環','使用十二小節藍調和弦結構']]},
+ {id:'acc',t:'左手伴奏',d:'左手怎麼彈，影響最大的就是這一項。',max:1,o:[
+  ['sustain','長音墊底','一小節按一次，最好彈','左手每小節或每半小節一個長音和弦（全音符或二分音符）'],
+  ['block','柱式和弦','幾個音一起按，穩重','左手柱式和弦，每拍或每兩拍一次'],
+  ['broken','分解和弦','由低往高一個個彈，流動','左手分解和弦（由低到高的琶音），八分音符'],
+  ['alberti','阿爾貝提','低－高－中－高，古典味','左手阿爾貝提低音（低、高、中、高循環）'],
+  ['oompah','蹦恰恰','低音和和弦輪流','左手「低音－和弦」交替（三拍為低音－和弦－和弦）'],
+  ['stride','跨步低音','低音跳到和弦，爵士感','左手跨步 stride：低音（或八度）與中音區和弦交替跳躍'],
+  ['octave','八度低音','簡單有力','左手以八度低音為主，有力量感'],
+  ['wide','大幅琶音','跨兩個八度，浪漫華麗','左手寬廣琶音，跨越兩個八度，浪漫派風格'],
+  ['walking','行走低音','每拍一個音的低音線','左手爵士行走低音，每拍一個音'],
+  ['counter','左手也有旋律','兩條旋律對話','左手寫成獨立的對位旋律，與右手呼應']]},
+ {id:'form',t:'段落結構',d:'整首曲子由哪些段落組成。',max:1,o:[
+  ['a','一段完整','短小，一氣呵成','一段式：一個完整樂段（起承轉合）'],
+  ['ab','兩段 AB','先鋪陳、後高潮','二段式 AB：A 段鋪陳、B 段對比或高潮'],
+  ['aba','三段 ABA','中間換個心情，再回到開頭','三段式 ABA：中段對比，再回到開頭主題'],
+  ['song','流行歌','前奏、主歌、副歌、尾奏','流行歌曲式：前奏 → 主歌 → 副歌 → 主歌 → 副歌 → 尾奏'],
+  ['songbr','流行歌含橋段','多一段轉折再回副歌','流行歌曲式含橋段：主歌 → 副歌 → 主歌 → 副歌 → 橋段 → 副歌'],
+  ['rondo','迴旋曲','主題一再回來','迴旋曲 ABACA'],
+  ['var','主題與變奏','同一旋律換花樣','主題與變奏：先呈示主題，再做 2–3 次變奏（節奏、伴奏或和聲變化）']]},
+ {id:'extra',t:'加點變化',d:'讓曲子更完整的小設計，可多選。',max:4,o:[
+  ['intro','加前奏','先暖場再進旋律','加上 2–4 小節前奏'],
+  ['outro','加尾奏','好好收尾','加上 2–4 小節尾奏'],
+  ['keyup','最後升調','後段提高音調，情緒更上一層','最後一次副歌（或最後一段）升高半音或全音'],
+  ['rit','結尾放慢','最後幾小節用長音收','結尾以拉長的音值表現漸慢，停在主和弦'],
+  ['lyricsfit','適合配唱','旋律在人聲好唱的範圍','旋律音域控制在 C4–E5 之間，適合人聲演唱']]},
+ {id:'len',t:'長度',d:'大概多長。',max:1,o:[
+  ['l8','很短','8 小節，約半分鐘','長度約 8 小節'],
+  ['l16','短','16 小節，約一分鐘','長度約 16 小節'],
+  ['l24','中等','24–32 小節','長度約 24–32 小節'],
+  ['l48','長','48 小節以上，完整一首歌','長度約 48–64 小節，結構完整']]},
+ {id:'diff',t:'彈奏難度',d:'依常見鋼琴檢定的分級整理，選一個最接近彈奏者程度的。',max:1,o:[
+  ['d1','入門','手不移位、只有單音','入門程度：雙手各在五指位置內幾乎不移位，以單音為主，只用全、二分、四分音符，雙手多半輪流彈'],
+  ['d2','初級','偶爾移位、八分音符、簡單和弦','初級程度：手的位置偶爾移動，加入八分音符與附點，左手可有三音和弦，最多一個升降記號'],
+  ['d3','中級','雙手各自獨立、十六分音符','中級程度：雙手獨立、十六分音符音群、分解和弦與和弦伴奏、手位移動較多'],
+  ['d4','中高級','跨八度、快速音群','中高級程度：八度、快速音階音群、較寬的手位跨度、多個升降記號'],
+  ['d5','進階','大跳、厚和弦、複雜節奏','進階程度：大跳、四音以上和弦、複雜節奏與多聲部織體']]},
+ {id:'key',t:'調性',d:'決定曲子明亮或暗淡，以及譜上升降記號的多寡。',max:1,o:[
+  ['major','明亮大調','開朗的色彩','使用大調'],
+  ['minorkey','柔和小調','帶點憂鬱','使用小調'],
+  ['nokey','最好讀','不要升降記號','使用 C 大調或 A 小調（沒有升降記號）'],
+  ['fewkey','簡單調號','一個升降記號以內','調號最多一個升記號或降記號']]},
+ {id:'edit',t:'改編方式',d:'要怎麼改目前這首曲子？可多選。',max:4,only:'edit',o:[
+  ['keepmel','旋律不變','只換左手伴奏','右手主旋律完全保留，只重新編寫左手伴奏'],
+  ['simplify','變簡單','好彈一點','降低難度：簡化節奏與和弦、減少跨度與手位移動，保留主旋律辨識度'],
+  ['harder','變難、更華麗','加厚和弦與裝飾','提高難度：加入八度、厚和弦、裝飾音、填充音群，更華麗'],
+  ['restyle','換風格','改成上面選的曲風情緒','依上方選擇的曲風與情緒重新編曲，保留主旋律辨識度'],
+  ['tominor','改成小調','變得憂傷','改成同主音小調，調整和弦以符合小調色彩'],
+  ['tomajor','改成大調','變得明亮','改成同主音大調，調整和弦以符合大調色彩'],
+  ['reharm','換和弦','和聲更豐富','保留旋律，重新配置更豐富的和弦（代理和弦、七和弦、經過和弦）'],
+  ['shorten','縮短','只留精華','縮短成精華版，保留最有記憶點的段落'],
+  ['extend','加長','加前奏、間奏、尾奏','加長：加入前奏、間奏與尾奏，或重複副歌'],
+  ['vocal','改成好唱的音域','適合人聲','把旋律移到人聲好唱的音域（約 C4–E5）']]}
+];
+const GPRESET=[
+ ['生日派對',{use:['birthday'],mood:['happy'],genre:['kids'],tempo:['brisk'],feel:['dotted'],melody:['singable','narrow'],harmony:['simple'],acc:['oompah'],form:['aba'],len:['l16'],diff:['d2']}],
+ ['睡前搖籃曲',{use:['lullaby'],mood:['calm','dreamy'],genre:['newage'],tempo:['slow'],meter:['m68'],melody:['singable'],harmony:['simple'],acc:['broken'],form:['ab'],len:['l16'],diff:['d2']}],
+ ['咖啡廳爵士',{use:['study'],mood:['warm'],genre:['jazzballad'],tempo:['mid'],feel:['swing'],harmony:['jazz7'],acc:['stride'],form:['aba'],len:['l24'],diff:['d3']}],
+ ['婚禮進場',{use:['wedding'],mood:['romantic','solemn'],genre:['pop'],tempo:['mid'],harmony:['canon'],acc:['broken'],form:['song'],extra:['intro','outro'],len:['l24'],diff:['d3']}],
+ ['中國風古韻',{mood:['nostalgic'],genre:['chinese'],tempo:['slow'],feel:['flowing'],melody:['ornament','motif'],harmony:['simple'],acc:['wide'],form:['aba'],len:['l24'],diff:['d3']}],
+ ['熱血動漫',{mood:['epic'],genre:['anime'],tempo:['fast'],feel:['synco'],melody:['dramatic','climax'],harmony:['royal'],acc:['octave'],form:['song'],extra:['intro','keyup'],len:['l48'],diff:['d4']}],
+ ['悲傷電影',{use:['video'],mood:['sad'],genre:['film'],tempo:['slow'],melody:['dramatic','climax'],harmony:['minor'],acc:['wide'],form:['ab'],len:['l24'],diff:['d3']}],
+ ['可愛兒歌',{mood:['cute'],genre:['kids'],tempo:['brisk'],feel:['dotted'],melody:['singable','narrow'],harmony:['simple'],acc:['sustain'],form:['a'],len:['l8'],diff:['d1'],key:['nokey']}],
+ ['療癒輕音樂',{use:['study'],mood:['warm','calm'],genre:['newage'],tempo:['mid'],feel:['flowing'],melody:['motif'],harmony:['pop4'],acc:['broken'],form:['aba'],len:['l24'],diff:['d2']}],
+ ['古典小奏鳴曲',{mood:['happy'],genre:['classical'],tempo:['brisk'],melody:['motif'],harmony:['simple'],acc:['alberti'],form:['aba'],len:['l24'],diff:['d3']}]
+];
+const GSTORE='pianoScoreStudio.guide';
+let gSel={},mk='edit',lyrPref={edit:true,new:false},gLastMode=null;
+try{gSel=JSON.parse(localStorage.getItem(GSTORE)||'{}')||{}}catch(e){}
+const gSave=()=>{try{localStorage.setItem(GSTORE,JSON.stringify(gSel))}catch(e){}};
+const gOpt=(c,id)=>c.o.find(o=>o[0]===id);
+const mkCur=()=>score.notes.length?mk:'new';
+const gVisible=()=>GUIDE.filter(c=>!c.only||c.only===mkCur()).sort((x,y)=>(y.id==='edit')-(x.id==='edit'));
+function gSummary(c){const ns=(gSel[c.id]||[]).map(id=>gOpt(c,id)).filter(Boolean).map(o=>o[1]);return ns.join('、')||(mkCur()==='edit'?(c.id==='edit'?'未選':'保持原樣'):'交給 AI')}
+function gRender(){
+  $('gPresets').innerHTML=GPRESET.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('');
+  $('gCats').innerHTML=gVisible().map(c=>{const s=gSel[c.id]||[];
+    return`<details class="gcat"${c.id==='edit'?' open':''}><summary><b>${c.t}</b><span data-sum="${c.id}">${esc(gSummary(c))}</span></summary><div class="gd">${c.d}</div><div class="opts">${c.o.map(o=>`<button class="opt${s.includes(o[0])?' on':''}" data-c="${c.id}" data-o="${o[0]}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></details>`}).join('');
+  gPreview();
+}
+function gLines(){return gVisible().map(c=>{const os=(gSel[c.id]||[]).map(id=>gOpt(c,id)).filter(Boolean);return os.length?`- ${c.t}：${os.map(o=>o[3]||o[1]+'（'+o[2]+'）').join('；')}`:''}).filter(Boolean)}
+function buildPrompt(){
+  const edit=mkCur()==='edit',free=$('aPrompt').value.trim(),lines=gLines(),lyr=$('aLyr').checked;
+  if(!edit){
+    const hasLen=(gSel.len||[]).length,hasDiff=(gSel.diff||[]).length;
+    return`請創作一首全新的鋼琴曲（右手旋律＋左手伴奏），要有完整的樂句結構（起承轉合）與明確的終止。
+${free?'使用者的想法：'+free+'\n':''}${lines.length?'使用者選擇的方向（請確實做到；若彼此衝突，以「使用者的想法」為準）：\n'+lines.join('\n')+'\n':''}${hasLen?'':'- 長度：約 16 小節\n'}${hasDiff?'':'- 彈奏難度：初級到中級之間\n'}未指定的部分由你依整體風格決定，並保持前後一致。
+${lyr?'請同時為右手旋律填上繁體中文歌詞（lyric），一個起音一個字，句子通順、句尾押韻，主題配合以上方向。':'不需要歌詞。'}
+${FMT}`}
+  return`以下是目前的鋼琴譜（JSON）：
 ${JSON.stringify(toAI())}
-請依下列要求改編，輸出完整的新曲譜：${p}
-目標難度：${diff()}
-${$('aKeepL').checked?'保留原有歌詞：讓同一句歌詞仍然落在對應的旋律音上。':'不需要保留歌詞。'}
-${FMT}`}])};
-function aiModeHint(){const has=score.notes.length>0;$('aHint').textContent=has?'有曲譜：會把目前的曲譜送給 Gemini 依要求改編，結果取代目前曲譜（可按 ↶ 復原）。':'目前沒有曲譜：會依你的要求直接創作一首新曲。';$('aGo').textContent=has?'讓 Gemini 改編':'讓 Gemini 創作'}
+請依下列要求改編這首曲子，輸出完整的新曲譜。
+${free?'使用者的想法：'+free+'\n':''}${lines.length?'使用者選擇的改編方向（請確實做到；若彼此衝突，以「使用者的想法」為準）：\n'+lines.join('\n')+'\n':''}沒有提到的部分盡量保留原曲特色：主旋律的辨識度、調性、拍號與大致長度。
+${lyr?'保留原有歌詞：讓同一句歌詞仍然落在對應的旋律音上。':'不需要保留歌詞。'}
+${FMT}`;
+}
+function gPreview(){$('gPrev').textContent=buildPrompt().replace(/以下是目前的鋼琴譜（JSON）：\n.*\n/,'以下是目前的鋼琴譜（JSON）：\n（目前曲譜資料，共 '+score.notes.length+' 個音符）\n')}
+$('gCats').addEventListener('click',ev=>{
+  const b=ev.target.closest('.opt');if(!b)return;const c=GUIDE.find(x=>x.id===b.dataset.c),id=b.dataset.o;
+  let a=(gSel[c.id]||[]).slice();
+  if(a.includes(id))a=a.filter(x=>x!==id);else{a.push(id);while(a.length>c.max)a.shift()}
+  gSel[c.id]=a;gSave();
+  b.parentNode.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',a.includes(x.dataset.o)));
+  b.closest('details').querySelector('[data-sum]').textContent=gSummary(c);gPreview();
+});
+$('gPresets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const p=GPRESET[+b.dataset.p];
+  const keep=gSel.edit;gSel=JSON.parse(JSON.stringify(p[1]));if(keep)gSel.edit=keep;gSave();gRender();
+  $('aiStat').classList.remove('err');$('aiStat').textContent=`已套用「${p[0]}」，可以再展開下方各項微調。`});
+$('gRand').onclick=()=>{const pick=a=>a[Math.floor(Math.random()*a.length)][0];const keep={diff:gSel.diff,len:gSel.len,edit:gSel.edit};gSel={};
+  for(const id of['mood','genre','tempo','harmony','acc','form','melody'])gSel[id]=[pick(GUIDE.find(c=>c.id===id).o)];
+  for(const k in keep)if(keep[k])gSel[k]=keep[k];gSave();gRender();$('aiStat').classList.remove('err');$('aiStat').textContent='已隨機配好一組，不喜歡可以再按一次。'};
+$('gClr').onclick=()=>{gSel={};gSave();gRender()};
+$('aPrompt').addEventListener('input',gPreview);
+$('aLyr').onchange=()=>{lyrPref[mkCur()]=$('aLyr').checked;gPreview()};
+document.querySelectorAll('#mkMode button').forEach(b=>b.onclick=()=>{if(b.disabled)return;mk=b.dataset.mk;gLastMode=null;aiModeHint()});
+function aiModeHint(){
+  const has=score.notes.length>0,cur=mkCur();
+  document.querySelectorAll('#mkMode button').forEach(b=>{b.classList.toggle('on',b.dataset.mk===cur);if(b.dataset.mk==='edit')b.disabled=!has});
+  $('aHint').textContent=cur==='edit'?'會把目前的曲譜送給 Gemini，依下面的選擇改編，結果取代目前曲譜（可按 ↶ 復原）。':(has?'會忽略目前的曲譜，依下面的選擇寫一首新曲（可按 ↶ 復原）。':'目前沒有曲譜：依下面的選擇直接創作一首新曲。');
+  $('aGo').textContent=cur==='edit'?'讓 Gemini 改編':'讓 Gemini 創作';
+  $('aLyrT').textContent=cur==='edit'?'保留原有歌詞':'同時填上中文歌詞';
+  if(gLastMode!==cur){gLastMode=cur;$('aLyr').checked=lyrPref[cur];gRender()}else gPreview();
+}
+$('aGo').onclick=()=>{
+  const edit=mkCur()==='edit';
+  if(edit&&!$('aPrompt').value.trim()&&!gLines().length){aiErr('請至少選一個改編方向（例如「改編方式」），或在文字框寫下想法');return}
+  runAI(edit?'Gemini 改編中':'Gemini 創作中',[{text:buildPrompt()}]);
+};
+const diff=()=>{const c=GUIDE.find(x=>x.id==='diff'),o=gOpt(c,(gSel.diff||[])[0]);return o?(o[3]||o[1]):'初級到中級之間'};
 let imgData=null;
 $('iFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(f.size>18e6){aiErr('檔案太大（上限約 18 MB），請壓縮或裁切後再試');return}
@@ -931,6 +1117,8 @@ $('gList').onclick=async()=>{const key=$('gkey').value.trim();if(!key){aiErr('�
     const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/i.test(m.name)).map(m=>m.name.replace(/^models\//,''));
     $('gmodels').innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join('');$('aiStat').classList.remove('err');$('aiStat').textContent=`找到 ${ms.length} 個可用模型，點「模型」欄位即可選擇。`}
   catch(e){aiErr('取得模型清單失敗：'+e.message)}};
+function connS(){const k=$('gkey').value.trim();$('gConnS').textContent=k?'已設定金鑰 · '+($('gmodel').value.trim()||'gemini-flash-latest'):'尚未輸入金鑰';if(!k)$('gConn').open=true}
+$('gkey').addEventListener('input',connS);$('gmodel').addEventListener('input',connS);
 $('gTemp').oninput=()=>$('gTempV').textContent=$('gTemp').value;
 $('gRemember').onchange=()=>{try{if($('gRemember').checked)localStorage.setItem(KSTORE,$('gkey').value.trim());else localStorage.removeItem(KSTORE)}catch(e){}};
 $('gkey').onchange=()=>{try{if($('gRemember').checked)localStorage.setItem(KSTORE,$('gkey').value.trim())}catch(e){}};
@@ -1014,6 +1202,7 @@ const DEMO=`1=C 4/4 速度=96
 function loadDemo(){score=adopt(parseJianpu(DEMO));score.title='小星星';harmonize('block');sel.clear();syncForm();render()}
 $('jText').value=DEMO;
 try{const k=localStorage.getItem(KSTORE);if(k){$('gkey').value=k;$('gRemember').checked=true}const m=localStorage.getItem(KSTORE+'.model');if(m)$('gmodel').value=m}catch(e){}
+connS();
 let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE)||'null')}catch(e){}
 if(saved&&saved.notes){score=adopt(saved);syncForm();render()}else loadDemo();
 let lastW=0;const ro=new ResizeObserver(()=>{const w=$('sheet').clientWidth;if(Math.abs(w-lastW)>2){lastW=w;render()}});ro.observe($('sheet'));
