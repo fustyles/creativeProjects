@@ -25,9 +25,11 @@ header{background:var(--bar);color:#fff;display:flex;align-items:center;gap:14px
 .logo i{display:block;width:30px;height:22px;border-radius:3px;background:linear-gradient(#111 0 0) 5px 0/4px 13px no-repeat,linear-gradient(#111 0 0) 13px 0/4px 13px no-repeat,linear-gradient(#111 0 0) 23px 0/4px 13px no-repeat,repeating-linear-gradient(90deg,#fff 0 6px,#111 6px 7px)}
 .tp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tp label{font-size:13px;color:#bbb;display:flex;align-items:center;gap:6px}
+.tp input[type=range]{width:90px}
 .tp input[type=number]{width:64px;background:#222;border:1px solid #333;border-radius:6px;padding:6px 8px;color:#fff;font-size:16px}
 #play{background:var(--acc);border:0;color:#fff;border-radius:22px;height:40px;padding:0 18px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px}
 #play svg{width:14px;height:14px;fill:#fff}
+.hsel{background:#2a2a2a;border:0;color:#eee;border-radius:8px;height:40px;padding:0 8px;font-size:15px}
 .hb{background:#2a2a2a;border:0;color:#eee;border-radius:8px;height:40px;padding:0 12px;cursor:pointer}
 .hb:hover{background:#383838}
 </style>
@@ -35,8 +37,11 @@ header{background:var(--bar);color:#fff;display:flex;align-items:center;gap:14px
   <div class="logo"><i></i>琴譜工坊</div>
   <div class="tp">
     <button id="play" title="播放／停止（空白鍵）"><svg viewBox="0 0 10 10"><path id="playIc" d="M1 0L9 5L1 10Z"/></svg><span id="playTx">播放</span></button>
+    <select id="pPart" class="hsel" title="播放哪一部分（P 切換）"><option value="both">雙手一起</option><option value="0">只播主旋律（右手）</option><option value="1">只播伴奏（左手）</option></select>
     <label>速度 <input type="number" id="hTempo" min="20" max="300" value="96"></label>
     <label>音量 <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7"></label>
+    <label title="右手主旋律的音量">旋律 <input type="range" id="melVol" min="0" max="1.6" step="0.05" value="0.9"></label>
+    <label title="左手伴奏的音量">伴奏 <input type="range" id="accVol" min="0" max="1.6" step="0.05" value="1.1"></label>
     <button class="hb" id="hMidi">匯出 MIDI</button>
   </div>
 </header>
@@ -244,7 +249,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
           <li>「選取」模式：點音符選取，Shift 點多選，拖曳上下改音高、左右改位置（可拖到另一個譜表）。</li>
           <li>「＋ 新增」模式：在譜表上點一下，就以目前的時值與升降號加入音符。</li>
           <li>選取音符後點時值或升降號按鈕，會直接套用到該音符。</li>
-          <li>鍵盤：<code>1</code>–<code>5</code> 十六分到全音符、<code>.</code> 附點、<code>↑↓</code> 半音、<code>Shift+↑↓</code> 八度、<code>←→</code> 前後音符、<code>Shift+←→</code> 移動位置、<code>Delete</code> 刪除、<code>N</code> 切換模式、<code>Enter</code> 填詞、<code>Ctrl+C/V</code> 複製貼上（貼在所選後方）、<code>Ctrl+A</code> 全選、<code>Ctrl+Z/Y</code> 復原重做、空白鍵播放。</li>
+          <li>鍵盤：<code>1</code>–<code>5</code> 十六分到全音符、<code>.</code> 附點、<code>↑↓</code> 半音、<code>Shift+↑↓</code> 八度、<code>←→</code> 前後音符、<code>Shift+←→</code> 移動位置、<code>Delete</code> 刪除、<code>N</code> 切換模式、<code>Enter</code> 填詞、<code>Ctrl+C/V</code> 複製貼上（貼在所選後方）、<code>Ctrl+A</code> 全選、<code>Ctrl+Z/Y</code> 復原重做、空白鍵播放、<code>P</code> 切換播放雙手／只右手／只左手。</li>
           <li>播放時若有選取音符，會從所選位置開始。</li>
           <li>曲譜會自動暫存在這個瀏覽器；要長期保存請用「儲存專案」。</li>
         </ul>
@@ -653,24 +658,26 @@ function audio(){
 }
 function tone(midi,t0,dur,vel){
   const f=440*2**((midi-69)/12),g=AC.createGain(),lp=AC.createBiquadFilter();
-  lp.type='lowpass';lp.frequency.value=Math.min(14000,f*7);lp.connect(g);g.connect(master);
+  lp.type='lowpass';lp.frequency.value=Math.min(14000,Math.max(2200,f*7));lp.connect(g);g.connect(master);
   const pk=.2*vel,decay=Math.max(.5,3.4-(midi-36)*.045),end=t0+dur;
   g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(pk,t0+.006);
   g.gain.setTargetAtTime(pk*.35,t0+.01,.15);g.gain.setTargetAtTime(.0001,t0+.3,decay/3);g.gain.setTargetAtTime(.0001,Math.max(end,t0+.02),.06);
-  for(const[mul,type,amp]of[[1,'triangle',1],[2,'sine',.38],[3,'sine',.13],[4,'sine',.05]]){
+  const lo=clamp((64-midi)/28,0,1);/* 低音補泛音，小喇叭也聽得到 */
+  for(const[mul,type,amp]of[[1,'triangle',1],[2,'sine',.38+.4*lo],[3,'sine',.13+.3*lo],[4,'sine',.05+.18*lo],[5,'sine',.08*lo]]){
     const o=AC.createOscillator(),a=AC.createGain();o.type=type;o.frequency.value=f*mul;o.detune.value=(mul-1)*1.5;a.gain.value=amp;o.connect(a);a.connect(lp);o.start(t0);o.stop(end+.5)}
 }
-function preview(midi){try{audio();tone(midi,AC.currentTime+.01,.35,.7)}catch(e){}}
+function preview(midi,v){try{audio();tone(midi,AC.currentTime+.01,.35,v||.7)}catch(e){}}
 let play=null;
-function startPlay(){
+function startPlay(at){
   stopPlay();if(!score.notes.length){msg('曲譜是空的');return}audio();
   const spu=60/score.tempo/4,sn=[...sel].map(byId).filter(Boolean);
-  const from=sn.length?Math.min(...sn.map(n=>n.start)):0;
-  const notes=score.notes.filter(n=>n.start>=from).sort((a,b)=>a.start-b.start);
+  const from=at!=null?at:(sn.length?Math.min(...sn.map(n=>n.start)):0);
+  const part=$('pPart').value,notes=score.notes.filter(n=>n.start>=from&&(part==='both'||n.staff===+part)).sort((a,b)=>a.start-b.start);
+  if(!notes.length){msg(part==='0'?'右手（主旋律）沒有可播放的音符':part==='1'?'左手（伴奏）沒有可播放的音符':'沒有可播放的音符',1);return}
   play={t0:AC.currentTime+.12,spu,from,notes,i:0,end:Math.max(...notes.map(n=>n.start+n.dur),from)};
   const tick=()=>{if(!play)return;const lim=AC.currentTime+.5;
-    while(play.i<play.notes.length){const n=play.notes[play.i],t=play.t0+(n.start-play.from)*play.spu;if(t>lim)break;tone(n.midi,t,n.dur*play.spu,n.staff?.62:.85);play.i++}};
-  tick();play.timer=setInterval(tick,60);$('playTx').textContent='停止';$('playIc').setAttribute('d','M1 1H9V9H1Z');msg('播放中…');
+    while(play.i<play.notes.length){const n=play.notes[play.i],t=play.t0+(n.start-play.from)*play.spu;if(t>lim)break;tone(n.midi,t,n.dur*play.spu,n.staff?+$('accVol').value:+$('melVol').value);play.i++}};
+  tick();play.timer=setInterval(tick,60);$('playTx').textContent='停止';$('playIc').setAttribute('d','M1 1H9V9H1Z');msg('播放中：'+$('pPart').selectedOptions[0].textContent+'…');
   const cur=$('cur');cur.style.display='block';
   const frame=()=>{if(!play)return;const t=(AC.currentTime-play.t0)/play.spu+play.from;
     if(t>play.end+2){stopPlay();return}
@@ -688,6 +695,9 @@ function stopPlay(){if(!play)return;clearInterval(play.timer);cancelAnimationFra
   if(master){const g=master.gain.value;master.gain.setValueAtTime(0,AC.currentTime);setTimeout(()=>{master.gain.setValueAtTime(+$('vol').value,AC.currentTime)},120)}
   $('cur').style.display='none';$('playTx').textContent='播放';$('playIc').setAttribute('d','M1 0L9 5L1 10Z');status()}
 $('play').onclick=()=>play?stopPlay():startPlay();
+$('pPart').onchange=()=>{try{localStorage.setItem(STORE+'.part',$('pPart').value)}catch(e){}if(play){const t=Math.max(0,Math.floor((AC.currentTime-play.t0)/play.spu+play.from));startPlay(t)}else msg('播放設定：'+$('pPart').selectedOptions[0].textContent)};
+try{const v=localStorage.getItem(STORE+'.part');if(v)$('pPart').value=v;for(const id of['melVol','accVol']){const x=localStorage.getItem(STORE+'.'+id);if(x)$(id).value=x}}catch(e){}
+for(const id of['melVol','accVol'])$(id).addEventListener('change',()=>{try{localStorage.setItem(STORE+'.'+id,$(id).value)}catch(e){}if(!play)preview(id==='accVol'?48:72,+$(id).value)});
 $('vol').oninput=()=>{if(master)master.gain.value=+$('vol').value};
 
 /* ---------- MIDI ---------- */
@@ -1183,6 +1193,7 @@ addEventListener('keydown',ev=>{
     pushUndo();sel.clear();for(const n of clip){const q={...n,id:nid(),start:n.start+at};score.notes.push(q);sel.add(q.id)}render();return}
   if(c)return;
   if(k===' '){ev.preventDefault();play?stopPlay():startPlay();return}
+  if(k==='p'||k==='P'){const e=$('pPart');e.selectedIndex=(e.selectedIndex+1)%3;e.dispatchEvent(new Event('change'));return}
   if(k==='Delete'||k==='Backspace'){ev.preventDefault();delSel();return}
   if(k==='ArrowUp'||k==='ArrowDown'){if(!sel.size)return;ev.preventDefault();transpose((k==='ArrowUp'?1:-1)*(ev.shiftKey?12:1));return}
   if(k==='ArrowLeft'||k==='ArrowRight'){ev.preventDefault();const d=k==='ArrowLeft'?-1:1;ev.shiftKey?moveSel(d*st.grid):navSel(d);return}
