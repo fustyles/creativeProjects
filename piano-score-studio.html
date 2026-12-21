@@ -302,7 +302,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 
       <div class="seg" id="aiSeg">
         <button data-ai="compose" class="on">作曲</button>
-        <button data-ai="arrange">改編</button>
+        <button data-ai="arrange">改編／創作</button>
         <button data-ai="image">圖片辨識</button>
         <button data-ai="lyric">填詞</button>
       </div>
@@ -322,11 +322,11 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
       </div>
 
       <div class="ai" id="ai-arrange">
-        <p class="note">把目前的曲譜送給 Gemini 改編，結果會取代目前曲譜（可按 ↶ 復原）。</p>
+        <p class="note" id="aHint"></p>
         <div class="chips" id="aChips">
           <button>簡化成初學版</button><button>增加難度與裝飾音</button><button>改成爵士和聲與搖擺節奏</button><button>改成古典風格（阿爾貝提低音）</button><button>改成抒情流行（分解和弦）</button><button>改成 3/4 華爾滋</button><button>改成小調、帶點憂傷</button><button>只重新編配左手</button><button>加上前奏與尾奏</button>
         </div>
-        <label>改編要求<textarea id="aPrompt" placeholder="點上方建議或自行輸入"></textarea></label>
+        <label>要求<textarea id="aPrompt" placeholder="有曲譜時寫改編方向；沒曲譜時寫想要的曲子，例：輕快的爵士華爾滋"></textarea></label>
         <label class="ck"><input type="checkbox" id="aKeepL" checked> 保留歌詞</label>
         <button class="btn ac w" id="aGo">讓 Gemini 改編</button>
       </div>
@@ -550,7 +550,7 @@ function render(){
   $('sheet').innerHTML=L.sys.map((s,i)=>`<svg class="sys" data-i="${i}" width="${L.W}" height="${SYSH}" viewBox="0 0 ${L.W} ${SYSH}">${parts[i].join('')}</svg>`).join('');
   $('sheet').classList.toggle('add',st.mode==='add');
   $('phT').textContent=score.title||'未命名';$('phM').textContent=`♩ = ${score.tempo}`;
-  fitClefs();status();save();
+  fitClefs();status();save();aiModeHint();
 }
 function fitClefs(){
   const sh=$('sheet'),g=sh.querySelector('.gc'),f=sh.querySelector('.fc');if(!g)return;
@@ -870,14 +870,24 @@ ${$('cKey').value?'調性：'+$('cKey').value:''}
 ${$('cLyr').checked?'請同時依需求的主題為右手旋律填上繁體中文歌詞（lyric），一個起音一個字，句子要通順押韻。':'不需要歌詞。'}
 ${FMT}`}])};
 document.querySelectorAll('#aChips button').forEach(b=>b.onclick=()=>{$('aPrompt').value=b.textContent});
-$('aGo').onclick=()=>{if(!score.notes.length){aiErr('目前曲譜是空的，請先作曲或匯入');return}
-  const p=$('aPrompt').value.trim();if(!p){aiErr('請輸入或點選改編要求');return}
+$('aGo').onclick=()=>{
+  const p=$('aPrompt').value.trim();
+  if(!score.notes.length){
+    runAI('目前沒有曲譜，Gemini 作曲中',[{text:`請創作一首全新的鋼琴曲（右手旋律＋左手伴奏）。
+需求：${p||'一首旋律優美、好記的鋼琴小品'}
+難度：${diff()}
+長度：若需求沒有指定，約 16 小節；要有完整的樂句結構與明確的終止。
+拍號：${score.ts.join('/')}（除非需求另有指定）
+${$('aKeepL').checked&&/詞|歌|lyric/i.test(p)?'請依需求為右手旋律填上繁體中文歌詞（lyric），一個起音一個字。':''}
+${FMT}`}]);return}
+  if(!p){aiErr('請輸入或點選改編要求');return}
   runAI('Gemini 改編中',[{text:`以下是目前的鋼琴譜（JSON）：
 ${JSON.stringify(toAI())}
 請依下列要求改編，輸出完整的新曲譜：${p}
 目標難度：${diff()}
 ${$('aKeepL').checked?'保留原有歌詞：讓同一句歌詞仍然落在對應的旋律音上。':'不需要保留歌詞。'}
 ${FMT}`}])};
+function aiModeHint(){const has=score.notes.length>0;$('aHint').textContent=has?'有曲譜：會把目前的曲譜送給 Gemini 依要求改編，結果取代目前曲譜（可按 ↶ 復原）。':'目前沒有曲譜：會依你的要求直接創作一首新曲。';$('aGo').textContent=has?'讓 Gemini 改編':'讓 Gemini 創作'}
 let imgData=null;
 $('iFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(f.size>18e6){aiErr('檔案太大（上限約 18 MB），請壓縮或裁切後再試');return}
