@@ -42,6 +42,8 @@ header{background:var(--bar);color:#fff;display:flex;align-items:center;gap:14px
     <label>音量 <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7"></label>
     <label title="右手主旋律的音量">旋律 <input type="range" id="melVol" min="0" max="1.6" step="0.05" value="0.9"></label>
     <label title="左手伴奏的音量">伴奏 <input type="range" id="accVol" min="0" max="1.6" step="0.05" value="1.1"></label>
+    <button class="hb" id="hSave" title="儲存編輯檔 Ctrl+S">儲存編輯檔</button>
+    <label class="hb" for="jFile" title="開啟編輯檔 Ctrl+O" style="display:flex;align-items:center;color:#eee;font-size:15px">開啟編輯檔</label>
     <button class="hb" id="hMidi">匯出 MIDI</button>
   </div>
 </header>
@@ -236,8 +238,8 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
       <input type="file" id="mFile" accept=".mid,.midi,audio/midi" hidden>
       <h3>匯出與儲存</h3>
       <button class="btn ac" id="fMidi">匯出 MIDI</button>
-      <button class="btn" id="fJson">儲存專案 (.json)</button>
-      <label class="btn" for="jFile">開啟專案…</label>
+      <button class="btn" id="fJson">儲存編輯檔 (.json)</button>
+      <label class="btn" for="jFile">開啟編輯檔…</label>
       <input type="file" id="jFile" accept=".json,application/json" hidden>
       <button class="btn" id="fPrint">列印／存成 PDF</button>
       <hr>
@@ -764,7 +766,8 @@ $('hMidi').onclick=$('fMidi').onclick=()=>{if(!score.notes.length){msg('曲譜�
 $('mFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const s=importMidi(await f.arrayBuffer());s.title=f.name.replace(/\.(mid|midi)$/i,'');pushUndo();score=adopt(s);sel.clear();syncForm();render();msg(`已匯入「${s.title}」：${score.notes.length} 個音符`)}
   catch(err){msg('MIDI 匯入失敗：'+err.message,1)}};
-$('fJson').onclick=()=>{download(fname('.json'),new Blob([JSON.stringify({app:'琴譜工坊',version:1,score},null,1)],{type:'application/json'}));msg('已儲存專案')};
+$('hSave').onclick=()=>$('fJson').click();
+$('fJson').onclick=()=>{download(fname('.json'),new Blob([JSON.stringify({app:'琴譜工坊',version:1,score},null,1)],{type:'application/json'}));msg('已儲存編輯檔：'+fname('.json')+'（含音符、歌詞、速度、拍號、調號，用「開啟編輯檔」可繼續編輯）')};
 $('jFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const j=JSON.parse(await f.text());pushUndo();score=adopt(j.score||j);sel.clear();syncForm();render();msg('已開啟：'+score.title)}catch(err){msg('無法開啟這個檔案：'+err.message,1)}};
 $('fPrint').onclick=()=>{sel.clear();render();setTimeout(()=>window.print(),50)};
@@ -1222,11 +1225,14 @@ $('tDn').onclick=()=>transpose(-1);$('tUp').onclick=()=>transpose(1);$('oDn').on
 function navSel(dir){const all=score.notes.slice().sort((a,b)=>a.start-b.start||a.staff-b.staff||b.midi-a.midi);if(!all.length)return;
   const cur=[...sel][0];let i=all.findIndex(n=>n.id===cur);i=i<0?0:clamp(i+dir,0,all.length-1);sel.clear();sel.add(all[i].id);preview(all[i].midi);render()}
 function moveSel(dt){const ns=[...sel].map(byId).filter(Boolean);if(!ns.length)return;pushUndo();ns.forEach(n=>n.start=Math.max(0,n.start+dt));render()}
+addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&(ev.key==='s'||ev.key==='S')&&ev.target.matches&&ev.target.matches('input,textarea,select')){ev.preventDefault();$('fJson').click()}});
 addEventListener('keydown',ev=>{
   const tg=ev.target;if(tg.matches&&tg.matches('input,textarea,select'))return;
   const c=ev.ctrlKey||ev.metaKey,k=ev.key;
   if(c&&k.toLowerCase()==='z'){ev.preventDefault();ev.shiftKey?redo():undo();return}
   if(c&&k.toLowerCase()==='y'){ev.preventDefault();redo();return}
+  if(c&&k.toLowerCase()==='s'){ev.preventDefault();$('fJson').click();return}
+  if(c&&k.toLowerCase()==='o'){ev.preventDefault();$('jFile').click();return}
   if(c&&k.toLowerCase()==='a'){ev.preventDefault();sel=new Set(score.notes.map(n=>n.id));render();return}
   if(c&&k.toLowerCase()==='c'){const ns=[...sel].map(byId).filter(Boolean);if(!ns.length)return;const m=Math.min(...ns.map(n=>n.start));clip=ns.map(n=>({...n,start:n.start-m}));msg(`已複製 ${clip.length} 個音符`);return}
   if(c&&k.toLowerCase()==='v'){if(!clip.length)return;ev.preventDefault();const ns=[...sel].map(byId).filter(Boolean);const at=ns.length?Math.max(...ns.map(n=>n.start+n.dur)):endU();
