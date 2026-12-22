@@ -823,18 +823,23 @@ $('sClearR').onclick=()=>{pushUndo();score.notes=score.notes.filter(n=>n.staff==
 $('jLocal').onclick=()=>{try{const s=parseJianpu($('jText').value);pushUndo();score=adopt(s);if($('jAcc').value!=='none')harmonize($('jAcc').value);sel.clear();syncForm();render();msg(`簡譜已轉換：${score.notes.length} 個音符`)}catch(e){msg(e.message,1)}};
 
 /* ---------- Gemini ---------- */
-const FMT=`只輸出一個 JSON 物件，不要任何說明文字或 Markdown。格式：
+const FMT=`只輸出一個 JSON 物件，不要任何說明文字或 Markdown。為了節省長度，音符用短欄位名稱。格式：
 {"title":"曲名","tempo":96,"timeSignature":"4/4","keyFifths":0,
- "notes":[{"hand":"R","start":0,"dur":1,"pitch":"E4","lyric":"一"},{"hand":"L","start":0,"dur":2,"pitch":"C3"}]}
+ "notes":[{"h":"R","s":0,"d":1,"p":"E4","l":"一"},{"h":"L","s":0,"d":2,"p":"C3"}]}
+欄位：h＝手（"R" 右手／高音譜表，"L" 左手／低音譜表）、s＝開始拍、d＝時值、p＝音高、l＝歌詞（選填，沒有就省略）。
 規則：
 - keyFifths：調號，正數為升記號個數、負數為降記號個數（C 大調/a 小調=0，G=1，F=-1，降B=-2）。
-- start、dur 以「四分音符＝1」為單位，必須是 0.25 的倍數；start 是從樂曲開頭起算的絕對拍數。
-- pitch 用科學音高記法，C4 為中央 C，升記號用 #、降記號用 b（如 F#4、Bb3）。
-- hand："R"＝右手（高音譜表），"L"＝左手（低音譜表）。
+- s、d 以「四分音符＝1」為單位，必須是 0.25 的倍數；s 是從樂曲開頭起算的絕對拍數。notes 依 s 由小到大排列。
+- p 用科學音高記法，C4 為中央 C，升記號用 #、降記號用 b（如 F#4、Bb3）。
 - 同一手同時開始的音構成和弦；同一手在下一個起音之前，前面的音必須已經結束（不要重疊、不要用多聲部）。
 - 休止符不用寫，留空即可。每小節長度 = 拍號分子 ×(4 ÷ 分母)。
-- lyric 選填，只放在右手的旋律音上，每個起音最多一個中文字或一個英文音節。
-- 右手大多在 C4 以上，左手大多在 C4 以下，音域限 A0–C8。`;
+- l 只放在右手的旋律音上，每個起音最多一個中文字或一個英文音節。
+- 右手大多在 C4 以上，左手大多在 C4 以下，音域限 A0–C8。
+- 若要求的長度或細節會讓音符非常多，寧可精簡伴奏，也要確保輸出完整、JSON 正確結束。`;
+const SCORE_SCHEMA={type:'OBJECT',properties:{title:{type:'STRING'},tempo:{type:'NUMBER'},timeSignature:{type:'STRING'},keyFifths:{type:'INTEGER'},
+  notes:{type:'ARRAY',items:{type:'OBJECT',properties:{h:{type:'STRING',enum:['R','L']},s:{type:'NUMBER'},d:{type:'NUMBER'},p:{type:'STRING'},l:{type:'STRING'}},required:['h','s','d','p'],propertyOrdering:['h','s','d','p','l']}}},
+  required:['title','tempo','timeSignature','keyFifths','notes'],propertyOrdering:['title','tempo','timeSignature','keyFifths','notes']};
+const LYR_SCHEMA={type:'OBJECT',properties:{lyrics:{type:'ARRAY',items:{type:'STRING'}}},required:['lyrics']};
 let aiCtl=null,aiTimer=null;
 function aiBusy(on,label){
   document.querySelectorAll('#p-ai .btn.ac,#jAi').forEach(b=>b.disabled=on);$('aiStop').style.display=on?'inline-flex':'none';
@@ -843,37 +848,72 @@ function aiBusy(on,label){
 }
 function aiErr(m){const e=$('aiStat');e.textContent=m;e.classList.add('err');msg(m,1)}
 $('aiStop').onclick=()=>{if(aiCtl)aiCtl.abort()};
-function looseJSON(t){t=t.replace(/```(?:json)?/g,'').trim();const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('Gemini 的回覆不是 JSON');return JSON.parse(t.slice(a,b+1))}
-async function gemini(parts){
+function cleanTxt(t){t=String(t).replace(/```(?:json)?/g,'').trim();const a=t.indexOf('{');return a<0?'':t.slice(a)}
+/* 回覆被截斷或中途格式錯誤時，保留前面完整的音符 */
+function salvage(t){
+  const st=[];let inStr=false,esc2=false,cut=-1,stackAt=null;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(inStr){if(esc2)esc2=false;else if(ch==='\\')esc2=true;else if(ch==='"')inStr=false;continue}
+    if(ch==='"')inStr=true;else if(ch==='{'||ch==='[')st.push(ch);
+    else if(ch==='}'||ch===']'){st.pop();if(ch==='}'&&st[st.length-1]==='['){cut=i;stackAt=st.slice()}}}
+  if(cut<0)return null;
+  const tail=stackAt.reverse().map(c=>c==='['?']':'}').join('');
+  try{return JSON.parse(t.slice(0,cut+1)+tail)}catch(e){return null}
+}
+function parseAI(txt){
+  const t=cleanTxt(txt);if(!t)throw new Error('Gemini 的回覆不是 JSON');
+  try{return JSON.parse(t)}catch(e){
+    try{return JSON.parse(t.replace(/,\s*([}\]])/g,'$1'))}catch(e2){}
+    const m=String(e.message).match(/position (\d+)/),pos=m?+m[1]:t.length;
+    const r=salvage(t.slice(0,pos));if(r&&Array.isArray(r.notes)&&r.notes.length){r._partial=true;return r}
+    if(r&&Array.isArray(r.lyrics)){r._partial=true;return r}
+    throw e;
+  }
+}
+async function gemini(parts,schema){
   const key=$('gkey').value.trim();if(!key)throw new Error('請先在上方輸入 Gemini API 金鑰');
   const model=($('gmodel').value.trim()||'gemini-flash-latest').replace(/^models\//,'');
   aiCtl=new AbortController();
-  const body={systemInstruction:{parts:[{text:'你是專業的鋼琴作曲與編曲家，也精通樂譜辨識。你的輸出會被程式直接解析，所以只輸出要求的 JSON。'}]},
-    contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',temperature:+$('gTemp').value}};
-  let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal:aiCtl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
-  catch(e){if(e.name==='AbortError')throw new Error('已取消');throw new Error('連線失敗：'+e.message+'（請確認網路，或改用本機網頁伺服器開啟此檔）')}
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error('Gemini 錯誤：'+((j.error&&j.error.message)||('HTTP '+r.status)));
-  const c=j.candidates&&j.candidates[0],txt=((c&&c.content&&c.content.parts)||[]).filter(p=>p.text&&!p.thought).map(p=>p.text).join('');
-  if(!txt)throw new Error('Gemini 沒有回傳內容'+(c&&c.finishReason?'（'+c.finishReason+'）':''));
-  return looseJSON(txt);
+  const gc={responseMimeType:'application/json',temperature:+$('gTemp').value,maxOutputTokens:65536};
+  if(schema)gc.responseSchema=schema;
+  let lastErr=null,fin='',best=null;
+  for(let attempt=0;attempt<3;attempt++){
+    const body={systemInstruction:{parts:[{text:'你是專業的鋼琴作曲與編曲家，也精通樂譜辨識。你的輸出會被程式直接解析，所以只輸出要求的 JSON，並確保 JSON 完整、格式正確。'}]},
+      contents:[{role:'user',parts}],generationConfig:gc};
+    let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal:aiCtl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})}
+    catch(e){if(e.name==='AbortError')throw new Error('已取消');throw new Error('連線失敗：'+e.message+'（請確認網路，或改用本機網頁伺服器開啟此檔）')}
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const m=(j.error&&j.error.message)||('HTTP '+r.status);
+      if(r.status===400&&(gc.responseSchema||gc.maxOutputTokens)){delete gc.responseSchema;gc.maxOutputTokens=null;delete gc.maxOutputTokens;continue}/* 舊模型不支援時退回一般模式 */
+      throw new Error('Gemini 錯誤：'+m)}
+    const c=j.candidates&&j.candidates[0];fin=(c&&c.finishReason)||'';
+    const txt=((c&&c.content&&c.content.parts)||[]).filter(p=>p.text&&!p.thought).map(p=>p.text).join('');
+    if(!txt){lastErr=new Error('Gemini 沒有回傳內容'+(fin?'（'+fin+'）':''));if(fin==='SAFETY'||fin==='RECITATION')throw lastErr;continue}
+    try{const o=parseAI(txt);if(!o._partial)return o;o._reason=fin;
+      if(fin==='MAX_TOKENS')return o;/* 太長：重試也一樣，直接保留 */
+      if(!best||(o.notes||o.lyrics||[]).length>(best.notes||best.lyrics||[]).length)best=o;
+      gc.temperature=Math.min(gc.temperature,.4);$('aiStat').textContent='回覆格式有誤，自動重試中…';continue}
+    catch(e){lastErr=e;gc.temperature=Math.min(gc.temperature,.4);$('aiStat').textContent='回覆格式有誤，自動重試中…'}
+  }
+  if(best)return best;
+  throw new Error(fin==='MAX_TOKENS'?'曲子太長，Gemini 的回覆被截斷了。請把「長度」選短一點，或減少裝飾音、改用較簡單的伴奏再試。':'Gemini 回傳的資料格式有誤，已自動重試仍失敗。請再按一次，或把「創意度」調低。（'+(lastErr&&lastErr.message||'')+'）');
 }
 function fromAI(o){
   const s={title:o.title||score.title,tempo:+o.tempo||score.tempo,ts:score.ts,key:score.key,measures:4,notes:[]};
   const tm=String(o.timeSignature||'').match(/(\d+)\s*\/\s*(\d+)/);if(tm)s.ts=[+tm[1],+tm[2]];
   if(o.keyFifths!=null&&isFinite(+o.keyFifths))s.key=clamp(Math.round(+o.keyFifths),-7,7);else if(o.key!=null)s.key=keyFromName(o.key);
-  for(const n of o.notes||[]){const midi=parsePitch(n.pitch);if(midi==null||midi<21||midi>108)continue;
+  for(const n0 of o.notes||[]){const n={hand:n0.h!=null?n0.h:n0.hand,start:n0.s!=null?n0.s:n0.start,dur:n0.d!=null?n0.d:n0.dur,pitch:n0.p!=null?n0.p:n0.pitch,lyric:n0.l!=null?n0.l:n0.lyric,staff:n0.staff};const midi=parsePitch(n.pitch);if(midi==null||midi<21||midi>108)continue;
     const start=Math.round(+n.start*4),dur=Math.max(1,Math.round(+n.dur*4));if(!(start>=0)||!isFinite(dur))continue;
     s.notes.push({id:nid(),staff:/^(L|1|左|LH|BASS)/i.test(String(n.hand!=null?n.hand:n.staff||'R'))?1:0,start,dur,midi,lyric:n.lyric?String(n.lyric).slice(0,12):undefined})}
   if(!s.notes.length)throw new Error('Gemini 回傳的曲譜裡沒有可用的音符');
   normalize(s.notes);return adopt(s);
 }
 function toAI(){return{title:score.title,tempo:score.tempo,timeSignature:score.ts.join('/'),keyFifths:score.key,
-  notes:score.notes.slice().sort((a,b)=>a.start-b.start||b.staff-a.staff||a.midi-b.midi).map(n=>{const o={hand:n.staff?'L':'R',start:n.start/4,dur:n.dur/4,pitch:aiName(n.midi)};if(n.lyric)o.lyric=n.lyric;return o})}}
+  notes:score.notes.slice().sort((a,b)=>a.start-b.start||b.staff-a.staff||a.midi-b.midi).map(n=>{const o={h:n.staff?'L':'R',s:n.start/4,d:n.dur/4,p:aiName(n.midi)};if(n.lyric)o.l=n.lyric;return o})}}
 async function runAI(label,parts,after){
   aiBusy(true,label);
-  try{const res=await gemini(parts);const s=fromAI(res);pushUndo();score=s;if(after)after();sel.clear();syncForm();render();
-    aiBusy(false);$('aiStat').textContent=`完成：${score.notes.length} 個音符、${Math.ceil(endU()/mlen())} 小節。不滿意可按 ↶ 復原。`;msg('Gemini 已完成「'+label+'」')}
+  try{const res=await gemini(parts,SCORE_SCHEMA);const s=fromAI(res);pushUndo();score=s;if(after)after();sel.clear();syncForm();render();
+    aiBusy(false);$('aiStat').textContent=res._partial?`Gemini 的回覆不完整（${res._reason==='MAX_TOKENS'?'太長被截斷':'中途格式錯誤'}），已保留前面完整的 ${Math.ceil(endU()/mlen())} 小節。想要完整版可把「長度」選短一點再試。`:`完成：${score.notes.length} 個音符、${Math.ceil(endU()/mlen())} 小節。不滿意可按 ↶ 復原。`;msg('Gemini 已完成「'+label+'」')}
   catch(e){aiBusy(false);aiErr(e.message)}
 }
 /* ---------- 引導式選項（創作／改編） ---------- */
@@ -1115,7 +1155,7 @@ ${seqs}
 主題／要求：${$('yPrompt').value.trim()||'由你依旋律情緒決定'}
 語言：${$('yLang').value}
 規則：每個起音對應一個字（中文、台語、日文假名或漢字）或一個音節（英文多音節字用 - 連接，如 "beau-" "ti-" "ful"）；依樂句斷句，長音與句尾放韻腳，注意中文字調與旋律起伏相配。不唱字的音放空字串 ""。
-只輸出 JSON：{"lyrics":["…","…"]}，陣列長度必須剛好是 ${ss.length}。`}]);
+只輸出 JSON：{"lyrics":["…","…"]}，陣列長度必須剛好是 ${ss.length}。`}],LYR_SCHEMA);
     const arr=Array.isArray(r.lyrics)?r.lyrics:[];if(!arr.length)throw new Error('Gemini 沒有回傳歌詞');
     pushUndo();ss.forEach((t,i)=>setLyric(t,arr[i]!=null?String(arr[i]).trim().slice(0,12):''));render();
     aiBusy(false);$('aiStat').textContent=`已填入 ${Math.min(arr.length,ss.length)} 個字${arr.length!==ss.length?`（Gemini 回了 ${arr.length} 個，旋律有 ${ss.length} 個音）`:''}。`;msg('Gemini 已完成填詞')}
