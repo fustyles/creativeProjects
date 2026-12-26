@@ -511,7 +511,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <script>
 {
 const $=id=>document.getElementById(id);
-const S=10,PADL=14,PADR=8,TT=46,GAP=92,SYSH=TT+8*S+GAP+58;
+const S=10,PADL=14,PADR=8,TT=62,GAP=92,SYSH=TT+8*S+GAP+58;
 const NAT=[0,2,4,5,7,9,11],LET='CDEFGAB',MAJ=[0,2,4,5,7,9,11];
 const SO=[3,0,4,1,5,2,6],FO=[6,2,5,1,4,0,3];
 const SHARP_T=[[0,0],[0,1],[1,0],[1,1],[2,0],[3,0],[3,1],[4,0],[4,1],[5,0],[5,1],[6,0]];
@@ -615,7 +615,7 @@ function layout(){
     const first=!sys.length,hx=56+ks*9+(first?30:0),avail=W-hx-6;
     let sum=0,m1=m;while(m1<N&&(m1===m||sum+wOf(m1)<=avail)){sum+=wOf(m1);m1++}
     const k=(m1<N||sum>avail*.72)?avail/sum:1;
-    const s={i:sys.length,m0:m,m1,hx,first,mx:{},mw:{},um:{},tT:TT,tB:TT+4*S,bT:TT+4*S+GAP,bB:TT+8*S+GAP,lyY:TT+4*S+GAP/2+10,dyY:TT+4*S+22};
+    const s={i:sys.length,m0:m,m1,hx,first,mx:{},mw:{},um:{},tT:TT,tB:TT+4*S,bT:TT+4*S+GAP,bB:TT+8*S+GAP,lyY:TT+4*S+GAP/2+12,dyY:TT+4*S+30};
     let x=hx;for(let q=m;q<m1;q++){const w=wOf(q)*k;s.mx[q]=x;s.mw[q]=w;s.um[q]=(w-PADL-PADR)/mLen(q);x+=w;ms[q]=s}
     s.endX=x;sys.push(s);m=m1;
   }
@@ -682,7 +682,7 @@ function drawNote(o,it,yOf,base,top){
     if(has('te'))mark(y=>o.push(`<line class="art" x1="${x-6}" x2="${x+6}" y1="${y}" y2="${y}"/>`));
     if(has('st'))mark(y=>o.push(`<circle class="dt" cx="${x}" cy="${y}" r="2.1"/>`));
     if(has('ac'))mark(y=>o.push(`<path class="art" d="M${x-6} ${y-3.5}L${x+6} ${y}L${x-6} ${y+3.5}"/>`));
-    if(has('fe')){const fy=Math.min(top-10,hs[n-1].y-16);o.push(`<path class="art" d="M${x-9} ${fy}A9 8 0 0 1 ${x+9} ${fy}"/><circle class="dt" cx="${x}" cy="${fy-2.5}" r="1.8"/>`)}}
+    if(has('fe')){const fy=Math.min(top-8,hs[n-1].y-16);o.push(`<path class="art" d="M${x-9} ${fy}A9 8 0 0 1 ${x+9} ${fy}"/><circle class="dt" cx="${x}" cy="${fy-2.5}" r="1.8"/>`)}}
 }
 function drawMeasure(o,s,m,sf,items){
   const top=sf?s.bT:s.tT,bot=top+4*S,base=sf?18:30,mid=base+4,m0=mStart(m),vs=mVS(m);
@@ -726,13 +726,13 @@ function drawSystem(s,byM,N){
     if(r.e){repDots(o,x-12,s);o.push(`<line class="bl" x1="${x-7}" x2="${x-7}" y1="${s.tT}" y2="${s.bB}"/><line class="bt" x1="${x-2.25}" x2="${x-2.25}" y1="${s.tT}" y2="${s.bB}"/>`)}
     else if(m===N-1)o.push(`<line class="bl" x1="${x-7}" x2="${x-7}" y1="${s.tT}" y2="${s.bB}"/><line class="bt" x1="${x-2.25}" x2="${x-2.25}" y1="${s.tT}" y2="${s.bB}"/>`);
     else o.push(`<line class="bl" x1="${x}" x2="${x}" y1="${s.tT}" y2="${s.bB}"/>`);
-    if(r.v){const y=s.tT-30,pv=(R[m-1]||{}).v===r.v&&m>s.m0,nx=(R[m+1]||{}).v===r.v;
+    if(r.v){const y=s.tT-50,pv=(R[m-1]||{}).v===r.v&&m>s.m0,nx=(R[m+1]||{}).v===r.v;
       o.push(`<line class="vl" x1="${x0+2}" x2="${x-3}" y1="${y}" y2="${y}"/>`);
-      if(!pv)o.push(`<line class="vl" x1="${x0+2}" x2="${x0+2}" y1="${y}" y2="${y+12}"/><text class="vt" x="${x0+7}" y="${y+13}">${r.v}.</text>`);
+      if(!pv)o.push(`<line class="vl" x1="${x0+2}" x2="${x0+2}" y1="${y}" y2="${y+12}"/><text class="vt" x="${x0+7}" y="${y+12}">${r.v}.</text>`);
       if(!nx&&r.v===1)o.push(`<line class="vl" x1="${x-3}" x2="${x-3}" y1="${y}" y2="${y+12}"/>`)}
   }
   const t0=mStart(s.m0),t1=mStart(s.m1);
-  for(const c of score.chords||[])if(c.t>=t0&&c.t<t1)o.push(`<text class="chs" x="${xIn(s,c.t)-4}" y="${s.tT-12}">${esc(c.text)}</text>`);
+  for(const c of score.chords||[])if(c.t>=t0&&c.t<t1)o.push(`<text class="chs" x="${xIn(s,c.t)-4}" y="${s.tT-20}">${esc(c.text)}</text>`);
   for(const d of score.dyn||[])if(d.t>=t0&&d.t<t1)o.push(`<text class="dyn" x="${xIn(s,d.t)}" y="${s.dyY}" text-anchor="middle" dominant-baseline="central">${d.v}</text>`);
   for(const h of score.hp||[]){if(!(h.t0<t1&&h.t1>t0))continue;const dy=(score.dyn||[]).some(d=>d.t===h.t0)?16:0;
     const a=xIn(s,h.t0)+(h.t0>=t0?dy:0),b=xIn(s,h.t1,true)+(h.t1<=t1?4:0),y=s.dyY;if(b-a<8)continue;
@@ -1610,7 +1610,7 @@ $('bResp').onclick=()=>{const ns=selNotes();if(!ns.length){needSel();return}push
 /* 和弦名稱輸入 */
 let chAt=null;
 function openChordIn(t){const q=tX(t);if(!q)return;const s=q.s,svg=$('sheet').children[s.i],pr=$('paper').getBoundingClientRect(),r=svg.getBoundingClientRect(),k=r.width/L.W;
-  const inp=$('chIn');inp.style.left=(r.left-pr.left+q.x*k-30)+'px';inp.style.top=(r.top-pr.top+(s.tT-28)*k)+'px';inp.style.display='block';
+  const inp=$('chIn');inp.style.left=(r.left-pr.left+q.x*k-30)+'px';inp.style.top=(r.top-pr.top+(s.tT-36)*k)+'px';inp.style.display='block';
   const c=(score.chords||[]).find(c=>c.t===t);inp.value=c?c.text:'';chAt=t;inp.focus();inp.select()}
 function closeChordIn(commit){if(chAt==null)return;const t=chAt,v=$('chIn').value.trim().slice(0,12);chAt=null;$('chIn').style.display='none';
   if(commit){const c=(score.chords||[]).find(c=>c.t===t);if((c?c.text:'')!==v){pushUndo();score.chords=(score.chords||[]).filter(c=>c.t!==t);if(v)score.chords.push({t,text:v});score.chords.sort((a,b)=>a.t-b.t)}}render()}
