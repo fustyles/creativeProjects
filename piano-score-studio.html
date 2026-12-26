@@ -632,7 +632,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .wk.l{background:#7fa8f2}.bk.l{background:#2f6fdb}
 .wk.r{background:#f2697a}.bk.r{background:#d7263d}
 .wk.p{background:#ffd54d}.bk.p{background:#e0a800}
-.wk.tg{background:#fff0b3;box-shadow:inset 0 -18px 0 #f5b301}.bk.tg{background:linear-gradient(#8a6d00,#5c4800);box-shadow:inset 0 -10px 0 #f5b301}
+#keys .wk.tg,#keys .wk.tgl{background:#ffe066;box-shadow:inset 0 -18px 0 #f0a500;opacity:1}#keys .bk.tg,#keys .bk.tgl{background:linear-gradient(#f5b301,#c98a00);box-shadow:inset 0 -6px 0 #8a5d00;opacity:1}
 .wk.ok,.bk.ok{background:#5cc97a!important}.wk.bad,.bk.bad{background:#ff7a7a!important}
 .btn.ac .rdot{background:#fff}
 #rtGo.on,#prGo.on,#mtGo.on{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -1136,11 +1136,12 @@ function startPlay(atV,opt){
   if(opt.from0==null)opt.from0=from;
   const spu=60/(score.tempo*(opt.rate||1))/4,to=opt.to!=null?opt.to:X.total,metro=opt.metro!=null?opt.metro:$('gMetro').checked;
   play={to:[],hl:[],t0:AC.currentTime+.12+(opt.delay||0),spu,from,ev:X.ev.filter(e=>e.t>=from&&e.t<to),i:0,segs:X.segs,end:to,opt,
-    beats:metro?beatList(X.segs).filter(b=>b.v>=from&&b.v<to):[],bi:0};
+    beats:metro?beatList(X.segs).filter(b=>b.v>=from&&b.v<to):[],bi:0,tg:opt.target?[]:null};
   const tick=()=>{if(!play)return;const lim=AC.currentTime+.5;
     while(play.i<play.ev.length){const e=play.ev[play.i],n=e.n,t=play.t0+(e.t-play.from)*play.spu;if(t>lim)break;const so=soundOf(n);
       if(opt.silent!=='all'&&opt.silent!==n.staff)tone(n.midi,t,so.d*play.spu,(n.staff?+$('accVol').value:+$('melVol').value)*so.v);
-      play.hl.push({m:n.midi,h:n.staff?'l':'r',on:t,off:t+Math.max(.03,Math.min(so.d,n.dur*(n.st?.5:1))*play.spu-.025),lit:0});play.i++}
+      const tgt=opt.silent==='all'||opt.silent===n.staff;if(tgt&&play.tg)play.tg.push({m:n.midi,t,hit:false});
+      play.hl.push({m:n.midi,h:tgt&&opt.target?'t':n.staff?'l':'r',on:t,off:t+Math.max(.03,Math.min(so.d,n.dur*(n.st?.5:1))*play.spu-.025),lit:0});play.i++}
     while(play.bi<play.beats.length){const b=play.beats[play.bi],t=play.t0+(b.v-play.from)*play.spu;if(t>lim)break;click(AC,master,t,b.acc);play.bi++}};
   tick();play.timer=setInterval(tick,60);$('playTx').textContent='停止';$('playIc').setAttribute('d','M1 1H9V9H1Z');
   if(!opt.quiet)msg('播放中：'+(opt.part?{both:'雙手',0:'右手',1:'左手'}[opt.part]:$('pPart').selectedOptions[0].textContent)+(opt.rate&&opt.rate!==1?`（${Math.round(opt.rate*100)}% 速度）`:'')+'…');
@@ -1172,17 +1173,17 @@ const keyEl={},keyCnt={};
   $('keys').innerHTML=wk.join('')+bk.join('');
   $('keys').querySelectorAll('[data-m]').forEach(e=>keyEl[e.dataset.m]=e);
 }
-function keyPaint(m){const e=keyEl[m];if(!e)return;const c=keyCnt[m]||{r:0,l:0};e.classList.toggle('r',c.r>0);e.classList.toggle('l',c.l>0&&!(c.r>0))}
-function keyLit(m,h,d){const c=keyCnt[m]||(keyCnt[m]={r:0,l:0});c[h]=Math.max(0,c[h]+d);keyPaint(m);
+function keyPaint(m){const e=keyEl[m];if(!e)return;const c=keyCnt[m]||{r:0,l:0,t:0};e.classList.toggle('tgl',c.t>0);e.classList.toggle('r',c.r>0&&!(c.t>0));e.classList.toggle('l',c.l>0&&!(c.r>0)&&!(c.t>0))}
+function keyLit(m,h,d){const c=keyCnt[m]||(keyCnt[m]={r:0,l:0,t:0});c.t=c.t||0;c[h]=Math.max(0,c[h]+d);keyPaint(m);
   if(d>0&&kScrollable){const e=keyEl[m],k=$('kscroll');if(e){const er=e.getBoundingClientRect(),kr=k.getBoundingClientRect();if(er.left<kr.left+20||er.right>kr.right-20)k.scrollLeft+=er.left-kr.left-kr.width/2}}}
 let kScrollable=false;const kChk=()=>{const k=$('kscroll');kScrollable=k.scrollWidth>k.clientWidth+4};addEventListener('resize',kChk);setTimeout(kChk,300);
-function keyClear(){for(const m in keyCnt){keyCnt[m]={r:0,l:0};keyPaint(m)}}
+function keyClear(){for(const m in keyCnt){keyCnt[m]={r:0,l:0,t:0};keyPaint(m)}}
 let held=null,kDown=false;
 function kPress(m){if(held&&held.m===m)return;kRelease();try{audio();const g=tone(m,AC.currentTime+.005,8,.9);held={m,g};keyEl[m].classList.add('p');msg('琴鍵：'+nameOf(m))}catch(e){}}
 function kRelease(){if(!held)return;const{m,g}=held;held=null;keyEl[m].classList.remove('p');try{const t=AC.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(Math.max(g.gain.value,.0001),t);g.gain.setTargetAtTime(.0001,t,.09)}catch(e){}}
 const kAt=ev=>{const e=document.elementFromPoint(ev.clientX,ev.clientY);return e&&e.closest&&e.closest('#keys [data-m]')};
 $('keys').addEventListener('pointerdown',ev=>{const e=kAt(ev);if(!e)return;ev.preventDefault();kDown=true;try{$('keys').setPointerCapture(ev.pointerId)}catch(x){}kPress(+e.dataset.m);userOn(+e.dataset.m,+e.dataset.m>=60?0:1);if(kin.on&&!play&&!busyPlay())kInsert(+e.dataset.m,ev.shiftKey)});
-$('keys').addEventListener('pointermove',ev=>{if(!kDown)return;const e=kAt(ev);if(e){if(!held||held.m!==+e.dataset.m){if(held)userOff(held.m);kPress(+e.dataset.m);userOn(+e.dataset.m,+e.dataset.m>=60?0:1)}}else{if(held)userOff(held.m);kRelease()}});
+$('keys').addEventListener('pointermove',ev=>{if(!kDown)return;const e=kAt(ev);if(e){if(!held||held.m!==+e.dataset.m){if(held)userOff(held.m);kPress(+e.dataset.m);if(!prac.on)userOn(+e.dataset.m,+e.dataset.m>=60?0:1)}}else{if(held)userOff(held.m);kRelease()}});
 for(const t of['pointerup','pointercancel'])$('keys').addEventListener(t,()=>{kDown=false;if(held)userOff(held.m);kRelease()});
 function kbdShow(on){$('kbd').classList.toggle('off',!on);$('hKbd').classList.toggle('on',on);try{localStorage.setItem(STORE+'.kbd',on?'1':'0')}catch(e){}
   if(on){const k=$('kscroll'),c=keyEl[60];if(c&&k.scrollWidth>k.clientWidth)k.scrollLeft=c.offsetLeft-k.clientWidth/2}}
@@ -1207,9 +1208,10 @@ function pcLabels(){
   const k=$('kscroll'),c=keyEl[pc.base+12];if(c&&k.scrollWidth>k.clientWidth)k.scrollLeft=c.offsetLeft-k.clientWidth/2;
 }
 function pcInfo(){$('kPCinfo').textContent=pc.on?pcRange()+'　↑↓ 移八度 · 空白鍵＝踏板'+(pc.ped?'（踩下）':'')+' · Shift＋空白鍵＝播放':''}
-function pcSet(on){pc.on=on;$('kPC').checked=on;if(!on)pcAllOff();if(on&&$('kbd').classList.contains('off'))kbdShow(true);$('kbd').classList.toggle('pcmode',on);pcLabels();pcInfo();
+function pcSet(on){pc.on=on;$('kPC').checked=on;if(!on)pcAllOff();if(on&&$('kbd').classList.contains('off'))kbdShow(true);$('kbd').classList.toggle('pcmode',on);pcLabels();pcInfo();if(on&&typeof prac!=='undefined'&&prac.on){setTimeout(pracPcFit,0)}
   msg(on?'電腦鍵盤彈奏已開啟：'+pcRange()+'。按 ` 或 Esc 關閉':'已關閉電腦鍵盤彈奏，快捷鍵恢復正常')}
 $('kPC').onchange=()=>{pcSet($('kPC').checked);$('kPC').blur()};
+function pracPcFit(){if(!prac.on)return;if(prac.mode==='follow')pcFit(prac.fms||[]);else{const st=prac.steps&&prac.steps[prac.i];if(st)pcFit([...st.need])}}
 function relG(g){try{const t=AC.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(Math.max(g.gain.value,.0001),t);g.gain.setTargetAtTime(.0001,t,.09)}catch(e){}}
 function pcAllOff(){for(const[,v]of pc.down){relG(v.g);keyEl[v.m]&&keyEl[v.m].classList.remove('p')}pc.down.clear();pc.sus.forEach(relG);pc.sus=[];pc.ped=false;pc.chordT=null}
 function pcInsert(m,staff,first){
@@ -2371,20 +2373,22 @@ function pracRange(){if(!$('prLoop').checked)return null;const ns=selNotes();if(
 function pracTargets(on){document.querySelectorAll('#keys .tg').forEach(e=>e.classList.remove('tg'));if(!on)return;
   const st=prac.steps[prac.i];if(st)for(const m of st.need)keyEl[m]&&keyEl[m].classList.add('tg')}
 function pracInfo(extra){const st=prac.steps[prac.i];
-  $('prStat').textContent=(extra?extra+'　':'')+(st?`第 ${mNum(mOf(st.n0.start))} 小節　下一個：${[...st.need].sort((a,b)=>a-b).map(nameOf).join('＋')}`:'')+`　✔ ${prac.ok}　✘ ${prac.bad}`+(prac.round>1?`　第 ${prac.round} 遍`:'')}
+  $('prStat').textContent=(extra?extra+'　':'')+(st?`第 ${mNum(mOf(st.n0.start))} 小節　下一個：${[...st.need].sort((a,b)=>a-b).map(nameOf).join('＋')}`:'')+`　✔ ${prac.ok}　✘ ${prac.bad}`+(prac.mode==='follow'?`　漏掉 ${prac.miss||0}`:'')+(prac.round>1?`　第 ${prac.round} 遍`:'')}
 function pracStart(){
   if(!score.notes.length){msg('曲譜是空的',1);return}
   stopPlay();rtStop(true);if(kin.on)kinSet(false);audio();
   const hand=$('prHand').value,mode=$('prMode').value,rate=+$('prRate').value/100,R=pracRange();
   if($('prLoop').checked&&!R){msg('請先在譜上選取要練的小節（可拖曳框選），或取消勾選「只練選取的小節」',1);return}
   const X=expand(),inR=e=>!R||(e.n.start>=R.a&&e.n.start<R.b),mine=e=>hand==='both'||e.n.staff===+hand;
-  Object.assign(prac,{on:true,mode,rate,hand,ok:0,bad:0,round:1,i:0,R,segs:X.segs});
+  Object.assign(prac,{on:true,mode,rate,hand,ok:0,bad:0,miss:0,round:1,i:0,R,segs:X.segs,steps:[],other:[]});
   $('prGo').textContent='停止練習';$('prGo').classList.add('on');
   if(mode==='follow'){
     let from=0,to=X.total;if(R){const g1=X.segs.find(g=>g.m===R.ma),g2=X.segs.find(g=>g.m===R.mb);from=g1.v;to=g2.v+g2.len}
-    startPlay(from,{part:'both',rate,silent:hand==='both'?'all':+hand,to,loop:!!R,metro:hand==='both'||undefined,quiet:true,
-      onLoop:()=>{prac.round++;pracInfo('再一遍')},onEnd:()=>pracStop('練習完成！')});
-    $('prStat').textContent=`跟著亮燈的琴鍵彈（${Math.round(rate*100)}% 速度）`;msg('跟彈練習：琴鍵亮燈時一起彈');return}
+    prac.fms=X.ev.filter(e=>inR(e)&&mine(e)).map(e=>e.n.midi);pcFit(prac.fms);
+    startPlay(from,{part:'both',rate,silent:hand==='both'?'all':+hand,target:true,to,loop:!!R,metro:hand==='both'||undefined,quiet:true,
+      onLoop:()=>{prac.round++;pracInfo('再一遍')},onEnd:()=>pracStop(`練習完成！✔ ${prac.ok}　✘ ${prac.bad}　漏掉 ${prac.miss||0}`)});
+    prac.miss=0;clearInterval(prac.mt);prac.mt=setInterval(()=>{if(!play||!play.tg)return;const now=AC.currentTime,tol=pracTol();let ch=0;play.tg=play.tg.filter(x=>{if(!x.hit&&x.t<now-tol){prac.miss++;ch=1;return false}return x.t>=now-tol-1||!x.hit});if(ch)pracInfo()},150);
+    $('prStat').textContent=`跟著黃色的琴鍵彈（${Math.round(rate*100)}% 速度），另一手照常播放`;msg('跟彈練習：黃色琴鍵亮起時一起彈');return}
   const ev=X.ev.filter(inR),steps=[];let seen=new Set();
   /* 有反覆時只取第一次出現的音，避免同一段重複出題 */
   for(const e of ev){if(!mine(e))continue;if(seen.has(e.n.id))continue;seen.add(e.n.id);const l=steps[steps.length-1];
@@ -2393,9 +2397,11 @@ function pracStart(){
   prac.steps=steps;prac.other=hand==='both'?[]:ev.filter(e=>!mine(e));
   pracGo();msg('等待模式：彈出亮黃色的琴鍵就會往下走');
 }
-function pracGo(){const st=prac.steps[prac.i];st.got=new Set();pracTargets(true);posCur(st.t,prac.segs);pracInfo()}
+function pracGo(){const st=prac.steps[prac.i];st.got=new Set();pcFit([...st.need]);pracTargets(true);posCur(st.t,prac.segs);pracInfo()}
 function pracOn(m){
-  if(prac.mode==='follow'){const c=keyCnt[m];if(c&&(c.r>0||c.l>0)){prac.ok++;flashKey(m,'ok')}else{prac.bad++;flashKey(m,'bad')}pracInfo();return}
+  if(prac.mode==='follow'){const now=AC.currentTime,tol=pracTol();let best=null;
+    if(play&&play.tg)for(const x of play.tg)if(!x.hit&&x.m===m&&Math.abs(x.t-now)<=tol&&(!best||Math.abs(x.t-now)<Math.abs(best.t-now)))best=x;
+    if(best){best.hit=true;prac.ok++;flashKey(m,'ok')}else{prac.bad++;flashKey(m,'bad')}pracInfo();return}
   const st=prac.steps[prac.i];if(!st)return;
   if(!st.need.has(m)){prac.bad++;flashKey(m,'bad');pracInfo();return}
   st.got.add(m);flashKey(m,'ok');if(st.got.size<st.need.size){pracInfo();return}
@@ -2407,7 +2413,7 @@ function pracOn(m){
   if(prac.i>=prac.steps.length){if(prac.R){prac.round++;prac.i=0;pracGo();pracInfo('完成一遍！再來');return}pracStop(`練習完成！✔ ${prac.ok}　✘ ${prac.bad}`);return}
   pracGo();
 }
-function pracStop(txt){if(!prac.on)return;prac.on=false;pracTargets(false);if(play)stopPlay();$('cur').style.display='none';jpNow(null);
+function pracStop(txt){if(!prac.on)return;prac.on=false;clearInterval(prac.mt);pracTargets(false);if(play)stopPlay();$('cur').style.display='none';jpNow(null);
   $('prGo').textContent='開始練習';$('prGo').classList.remove('on');if(txt){$('prStat').textContent=txt;msg(txt)}}
 $('prGo').onclick=()=>prac.on?pracStop('已停止練習'):pracStart();
 
@@ -2595,6 +2601,13 @@ $('libList').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const
   else if(b.dataset.a==='upd'){if(!confirm(`用目前的曲譜覆蓋「${e.name}」嗎？`))return;Object.assign(e,{time:Date.now(),count:score.notes.length,data:JSON.stringify(score)});a.splice(i,1);a.unshift(e);if(libPut(a)){libCur=id;libRender();msg('已更新：'+e.name)}}
   else if(b.dataset.a==='del'){if(!confirm(`確定要刪除「${e.name}」嗎？刪除後無法復原。`))return;a.splice(i,1);if(libPut(a)){if(libCur===id)libCur=null;libRender();msg('已刪除：'+e.name)}}};
 libRender();
+
+/* 練習時的容許誤差：約一個八分音符，至少 0.15 秒 */
+function pracTol(){return Math.max(.15,Math.min(.35,60/(score.tempo*(prac.rate||1))/2*.9))}
+/* 用電腦鍵盤練習時，自動把兩個八度的音域移到涵蓋目標音的位置 */
+function pcFit(ms){if(!pc.on||!ms.length)return;const lo=Math.min(...ms),hi=Math.max(...ms),ok=b=>lo>=b&&hi<=b+24;if(ok(pc.base))return;
+  let best=pc.base,bs=-1;for(let b=24;b<=84;b+=12){const n=ms.filter(m=>m>=b&&m<=b+24).length*100-Math.abs(b-pc.base);if(n>bs){bs=n;best=b}}
+  if(best!==pc.base){pcAllOff();pc.base=best;pcLabels();pcInfo();msg('已自動移動電腦鍵盤音域：'+pcRange())}}
 /*FEATURES*/
 
 /* ---------- 啟動 ---------- */
