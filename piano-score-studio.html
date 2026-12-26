@@ -188,6 +188,7 @@ details.conn summary span{font-size:12.5px;color:var(--mute)}
 .gcat summary span{font-size:12.5px;color:var(--acc);text-align:right}
 .gcat .gd{font-size:12.5px;color:var(--mute);padding:0 12px 8px}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 10px 12px}
+.ogh{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--mute);margin:6px 2px 0;padding-bottom:3px;border-bottom:1px dashed var(--line)}
 .opt{border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:7px 9px;text-align:left;cursor:pointer;min-height:48px}
 .opt b{display:block;font-size:13.5px;font-weight:500}
 .opt small{display:block;font-size:11.5px;color:var(--mute);line-height:1.35}
@@ -1390,23 +1391,78 @@ const GUIDE=[
   ['solemn','莊嚴神聖','穩重、和弦飽滿','莊嚴神聖：慢而穩定、和弦飽滿、聖詩式的和聲進行'],
   ['dreamy','夢幻空靈','高音、像飄在空中','夢幻空靈：高音域、寬廣分解和弦、和聲留白，像踩著延音踏板'],
   ['tense','緊張刺激','快、重複、追逐感','緊張刺激：快速重複音、切分、小調、低音持續推進']]},
- {id:'genre',t:'曲風',d:'像哪一類的音樂？',max:1,o:[
+ {id:'genre',t:'曲風',d:'像哪一類的音樂？最多選兩個可以混搭（例如「中國風＋R&B」）。流行以外的曲風都會改編成鋼琴獨奏能彈的寫法。',max:2,o:[
+  ['#','流行與華語／亞洲'],
   ['pop','流行抒情','像華語流行歌','流行抒情（華語流行歌風格）：主歌平穩、副歌開闊'],
-  ['classical','古典','乾淨工整，像莫札特','古典樂派風格（如莫札特小奏鳴曲）：樂句對稱工整、阿爾貝提低音、終止明確'],
-  ['romanticera','浪漫派','感情豐富，像蕭邦','浪漫派風格（如蕭邦、舒曼小品）：寬廣分解和弦伴奏、半音色彩、旋律歌唱性強'],
-  ['newage','鋼琴輕音樂','簡單溫柔，咖啡廳感','現代鋼琴輕音樂：簡潔重複的分解和弦、溫柔旋律、和聲色彩清新'],
-  ['anime','日系動畫','副歌爆發、很有畫面','日系動畫歌風格：王道進行、副歌爆發力強、旋律起伏大'],
+  ['popup','輕快流行','活潑明亮、節奏輕快','輕快流行：大調、中快板、跳躍的切分節奏，左手八分音符律動，副歌明亮好記'],
+  ['citypop','City Pop','80 年代都會、時髦','City Pop（80 年代日本都會流行）：大七、九、十一和弦，左手切分的放克低音，輕快時髦、夜晚城市感'],
+  ['indiepop','獨立流行','清新、有個性','獨立流行：簡潔清新，和聲帶點意外色彩（借用和弦），旋律不落俗套'],
+  ['synthpop','合成器流行','80 年代電子復古','Synth-pop：模仿合成器的重複八度與琶音音型、穩定四拍律動、復古明亮'],
+  ['anime','日系動畫／J-Pop','副歌爆發、很有畫面','日系動畫歌風格：王道進行、副歌爆發力強、旋律起伏大'],
+  ['kballad','韓劇 OST','細膩、副歌拉高','韓劇 OST／K-Pop 抒情：鋼琴分解和弦開場、旋律細膩，副歌拉高音域並轉調推高情緒'],
+  ['kpop','K-Pop 舞曲','切分強、洗腦短句','K-Pop 舞曲：強烈切分律動、短促重複的 hook 動機、段落對比大'],
   ['chinese','中國風','五聲音階、古韻','中國風：以五聲音階（宮商角徵羽＝1 2 3 5 6）為主，少用 4 和 7；旋律多級進與倚音裝飾；左手可用五度、四度空心和弦或模仿古箏的琶音'],
+  ['gufeng','古風','古典意境、悠遠','古風：以五聲音階為主的悠長旋律，模仿古箏刮奏與琵琶輪指的音型，意境悠遠，和聲比中國風更現代'],
+  ['taiyu','台語歌','台味、情感濃厚','台語歌謠：小調或五聲音階、帶倚音與轉音裝飾（模仿台語唱腔），中慢板、情感濃厚'],
+  ['enka','日本演歌','轉音多、深情','日本演歌：小調都節音階、大量轉音裝飾、慢板深情'],
+  ['wafu','日本和風','空靈、像神社','日本和風：都節或陽音階、空靈留白，左手四五度空心和弦，模仿箏與尺八'],
+  ['#','搖滾與金屬（鋼琴版）'],
+  ['pianorock','鋼琴搖滾','有力、重拍明顯','鋼琴搖滾（如 Billy Joel、Elton John 的風格）：左手強力八度與根音五度，右手重音和弦敲擊，4/4 重拍明顯'],
+  ['britrock','英倫搖滾','憂鬱又帶力量','英倫搖滾：右手八分音符重複的和弦律動、開闊的旋律，副歌情緒高漲'],
+  ['postrock','後搖滾','慢慢堆疊到爆發','後搖滾：重複的琶音動機由弱漸強、層層堆疊，最後力度爆發，旋律少而氛圍強'],
+  ['punk','龐克','快、直接、很衝','龐克：極快速度、左手八分音符不停敲擊根音五度、和弦簡單（I、IV、V）、短小直接'],
+  ['metal','金屬','厚重激烈、戲劇化','金屬（鋼琴改編）：小調、快速，左手低音八度連打模仿雙踏鼓，右手強力和弦與快速音階，像交響金屬般戲劇化'],
+  ['#','嘻哈、R&B 與靈魂'],
+  ['lofi','Lo-fi 嘻哈','慵懶、讀書背景','Lo-fi Hip-Hop：慢速（約 70～90）、略拖的搖擺八分音符、大七與九和弦 4 小節循環，慵懶放鬆'],
+  ['boombap','老派嘻哈','Boom Bap、取樣感','Boom Bap 嘻哈：90 年代取樣感，左手重拍低音，右手爵士和弦短促點奏，重複的 loop'],
+  ['trap','Trap','暗黑、細碎節奏','Trap（鋼琴版）：小調、慢速但有細碎的十六分音符與三連音點綴，低音長音模仿 808，暗黑重複'],
+  ['rnb','R&B','律動、轉音','節奏藍調 R&B：中慢板、切分律動，七、九和弦，右手旋律帶轉音裝飾（倚音、迴音）'],
+  ['neosoul','Neo Soul','和弦飽滿、慵懶','Neo Soul：九、十一、十三等延伸和弦與平行和弦移動、慵懶的後拍、細膩的切分'],
+  ['funk','放克','律動感超強','放克：十六分音符切分律動，左手跳躍的低音線，右手短促和弦點奏，強調第一拍'],
+  ['gospel','福音','振奮、教會感','福音音樂：豐富的和聲經過音，左手八度低音行進，右手和弦填充與裝飾句，充滿力量'],
+  ['#','電子（鋼琴版）'],
+  ['edm','EDM','鋪陳後大爆發','EDM 風格（鋼琴版）：主歌鋪陳，預副歌用越來越密的重複節奏 build-up，副歌（drop）力度爆發，強烈四拍'],
+  ['house','浩室 House','四拍律動、明亮','House：穩定四四拍，左手每拍低音，右手反拍和弦（piano house），明亮重複'],
+  ['trance','Trance','琶音飛揚、史詩','Trance：快速十六分音符琶音持續流動、小調史詩感、長段落漸進堆疊'],
+  ['ambient','氛圍音樂','空靈、沒有重拍','Ambient 氛圍：慢速、長音層疊、和聲少變化、沒有明顯重拍，著重空間感'],
+  ['chiptune','8-bit 電玩','復古遊戲機','8-bit 晶片音樂：快速分解和弦（模仿遊戲機琶音）、簡單明亮的旋律、左手跳躍低音'],
+  ['#','爵士與藍調'],
   ['jazz','爵士搖擺','搖擺節奏、時髦和弦','爵士搖擺：swing 節奏、七和弦與延伸音、切分'],
   ['jazzballad','爵士抒情','慢、和弦很有味道','爵士抒情：慢速直拍、豐富的七、九和弦，旋律留白'],
+  ['bebop','咆勃 Bebop','快、音符很密','Bebop：快速，右手密集八分音符與半音經過音、包圍音，II–V–I 進行，左手簡潔的和弦點奏'],
   ['bossa','巴薩諾瓦','輕鬆的巴西風','巴薩諾瓦：直拍八分音符、輕柔切分的左手、七和弦'],
+  ['smooth','平滑爵士','柔順、優雅','Smooth Jazz：中慢板、大七與九和弦、柔順的切分旋律，優雅現代'],
+  ['fusion','融合爵士','複雜和弦加律動','Jazz Fusion：放克或拉丁律動，加上複雜的延伸和弦與轉調，旋律有技巧性'],
   ['ragtime','拉格泰姆','左手跳躍、俏皮','拉格泰姆：左手跨步（低音與和弦交替）、右手切分旋律'],
+  ['boogie','布基烏基','左手滾動低音','Boogie-woogie：左手持續八分音符滾動的低音型、十二小節藍調結構、右手藍調裝飾句'],
   ['blues','藍調','慵懶、帶藍調音','藍調：十二小節藍調結構、藍調音（降三、降七）、三連音律動感'],
+  ['#','古典與配樂'],
+  ['baroque','巴洛克','左右手都有旋律','巴洛克風格（如巴赫小品）：兩聲部對位、左手也是旋律線、模進'],
+  ['classical','古典','乾淨工整，像莫札特','古典樂派風格（如莫札特小奏鳴曲）：樂句對稱工整、阿爾貝提低音、終止明確'],
+  ['romanticera','浪漫派','感情豐富，像蕭邦','浪漫派風格（如蕭邦、舒曼小品）：寬廣分解和弦伴奏、半音色彩、旋律歌唱性強'],
+  ['impression','印象派','朦朧，像德布西','印象派（如德布西、拉威爾）：全音音階、平行和弦、九與十一和弦，延音踏板下的朦朧色彩，旋律片段化'],
+  ['minimal','極簡主義','重複中慢慢變化','極簡主義：短動機持續重複，和聲或節奏逐步微調，催眠般的推進'],
+  ['film','電影配樂','史詩感、層層堆疊','電影配樂：主題鮮明、由簡入繁層層堆疊、和聲寬廣'],
+  ['epic','史詩管弦','磅礡、壯闊','史詩管弦（鋼琴改編）：小調、低音八度持續、厚重和弦，漸強推向壯闊高潮'],
+  ['newage','鋼琴輕音樂','簡單溫柔，咖啡廳感','現代鋼琴輕音樂：簡潔重複的分解和弦、溫柔旋律、和聲色彩清新'],
+  ['#','民謠與鄉村'],
+  ['campus','校園民歌','樸實、像木吉他','校園民歌：大調、簡單和弦（I–vi–IV–V），左手模仿木吉他分解和弦，樸實溫暖'],
+  ['country','鄉村','輕快、說故事','鄉村音樂：大調，左手「低音－和弦」交替，右手帶倚音的滑音感裝飾，輕快敘事'],
+  ['bluegrass','藍草','快、像班卓琴','藍草：快板、模仿班卓琴的連續十六分音符分解和弦、大調、歡快'],
+  ['celtic','愛爾蘭民謠','悠揚或跳舞','凱爾特／愛爾蘭民謠：6/8 吉格舞曲律動或慢板悠揚、多利安調式、迴音裝飾音'],
+  ['#','拉丁與世界'],
+  ['tango','探戈','戲劇性、頓挫','探戈：小調，左手哈巴奈拉的頓挫重音節奏，強弱對比戲劇性'],
+  ['salsa','薩爾薩','熱情、切分','薩爾薩：快板，左手 tumbao 切分低音，右手 montuno 重複的切分和弦音型'],
+  ['reggae','雷鬼','反拍、輕鬆','雷鬼：慢中板，右手和弦落在反拍，左手低音留白，輕鬆搖擺'],
+  ['ska','斯卡','快的反拍、歡樂','斯卡：快板，右手每個反拍短促和弦，左手行走低音，歡樂有活力'],
+  ['reggaeton','雷鬼頓','3+3+2 律動','Reggaeton：「3+3+2」的 dembow 節奏型、小調四和弦循環、低音律動'],
+  ['flamenco','佛朗明哥','熱情、西班牙','佛朗明哥：弗里吉亞調式（iv–III–II–I 安達魯西亞終止）、快速三連音裝飾、強烈重音'],
+  ['hawaii','夏威夷','悠閒海島','夏威夷音樂：大調、悠閒中慢板，模仿烏克麗麗的分解和弦與滑音'],
+  ['mideast','中東風','異國、神秘','中東風：含增二度的音階（如希賈茲音階）、裝飾性旋律、持續低音'],
+  ['#','舞曲與兒歌'],
   ['kids','兒歌','簡單重複、好唱','兒歌：旋律簡單重複、音域窄、節奏規律'],
   ['waltz','華爾滋','三拍子舞曲','華爾滋：3/4 拍、左手「低音－和弦－和弦」'],
-  ['march','進行曲','有精神、步伐感','進行曲：2/4 或 4/4、附點節奏、左手「低音－和弦」交替、有力'],
-  ['film','電影配樂','史詩感、層層堆疊','電影配樂：主題鮮明、由簡入繁層層堆疊、和聲寬廣'],
-  ['baroque','巴洛克','左右手都有旋律','巴洛克風格（如巴赫小品）：兩聲部對位、左手也是旋律線、模進']]},
+  ['march','進行曲','有精神、步伐感','進行曲：2/4 或 4/4、附點節奏、左手「低音－和弦」交替、有力']]},
  {id:'tempo',t:'速度',d:'整首曲子快或慢。',max:1,o:[
   ['vslow','很慢','像冥想（約 50–60）','速度很慢，約 ♩=50–60'],
   ['slow','慢','像抒情歌（約 60–76）','速度慢，約 ♩=60–76'],
@@ -1518,10 +1574,11 @@ function gSummary(c){const ns=(gSel[c.id]||[]).map(id=>gOpt(c,id)).filter(Boolea
 function gRender(){
   $('gPresets').innerHTML=GPRESET.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('');
   $('gCats').innerHTML=gVisible().map(c=>{const s=gSel[c.id]||[];
-    return`<details class="gcat"${c.id==='edit'?' open':''}><summary><b>${c.t}</b><span data-sum="${c.id}">${esc(gSummary(c))}</span></summary><div class="gd">${c.d}</div><div class="opts">${c.o.map(o=>`<button class="opt${s.includes(o[0])?' on':''}" data-c="${c.id}" data-o="${o[0]}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></details>`}).join('');
+    return`<details class="gcat"${c.id==='edit'?' open':''}><summary><b>${c.t}</b><span data-sum="${c.id}">${esc(gSummary(c))}</span></summary><div class="gd">${c.d}</div><div class="opts">${c.o.map(o=>o[0]==='#'?`<div class="ogh">${o[1]}</div>`:`<button class="opt${s.includes(o[0])?' on':''}" data-c="${c.id}" data-o="${o[0]}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></details>`}).join('');
   gPreview();
 }
-function gLines(){return gVisible().map(c=>{const os=(gSel[c.id]||[]).map(id=>gOpt(c,id)).filter(Boolean);return os.length?`- ${c.t}：${os.map(o=>o[3]||o[1]+'（'+o[2]+'）').join('；')}`:''}).filter(Boolean)}
+function gLine(c){const os=(gSel[c.id]||[]).map(id=>gOpt(c,id)).filter(Boolean);if(!os.length)return'';return`- ${c.t}：${os.map(o=>o[3]||o[1]+'（'+o[2]+'）').join('；')}`+(c.id==='genre'?(os.length>1?'。請把這兩種曲風自然地融合在同一首曲子裡':'')+'（以鋼琴獨奏能表現的方式呈現）':'')}
+function gLines(){return gVisible().map(gLine).filter(Boolean)}
 function buildPrompt(){
   const edit=mkCur()==='edit',free=$('aPrompt').value.trim(),lines=gLines(),lyr=$('aLyr').checked;
   if(!edit){
@@ -1549,7 +1606,7 @@ $('gCats').addEventListener('click',ev=>{
 $('gPresets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const p=GPRESET[+b.dataset.p];
   const keep=gSel.edit;gSel=JSON.parse(JSON.stringify(p[1]));if(keep)gSel.edit=keep;gSave();gRender();
   $('aiStat').classList.remove('err');$('aiStat').textContent=`已套用「${p[0]}」，可以再展開下方各項微調。`});
-$('gRand').onclick=()=>{const pick=a=>a[Math.floor(Math.random()*a.length)][0];const keep={diff:gSel.diff,len:gSel.len,edit:gSel.edit};gSel={};
+$('gRand').onclick=()=>{const pick=a0=>{const a=a0.filter(o=>o[0]!=='#');return a[Math.floor(Math.random()*a.length)][0]};const keep={diff:gSel.diff,len:gSel.len,edit:gSel.edit};gSel={};
   for(const id of['mood','genre','tempo','harmony','acc','form','melody'])gSel[id]=[pick(GUIDE.find(c=>c.id===id).o)];
   for(const k in keep)if(keep[k])gSel[k]=keep[k];gSave();gRender();$('aiStat').classList.remove('err');$('aiStat').textContent='已隨機配好一組，不喜歡可以再按一次。'};
 $('gClr').onclick=()=>{gSel={};gSave();gRender()};
@@ -1623,7 +1680,7 @@ $('rFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   try{$('aiStat').classList.remove('err');$('aiStat').textContent='讀取聲音檔…';await setRecData(f,f.name);$('aiStat').textContent='已載入聲音檔，按「送給 Gemini 作曲」。'}catch(e){aiErr(e.message)}};
 function recPrompt(){
   const trans=$('rMode').value==='trans',note=$('rNote').value.trim(),lyr=$('rLyr').checked;
-  const lines=$('rGuide').checked?GUIDE.filter(c=>c.id!=='edit').map(c=>{const os=(gSel[c.id]||[]).map(id=>gOpt(c,id)).filter(Boolean);return os.length?`- ${c.t}：${os.map(o=>o[3]||o[1]+'（'+o[2]+'）').join('；')}`:''}).filter(Boolean):[];
+  const lines=$('rGuide').checked?GUIDE.filter(c=>c.id!=='edit').map(gLine).filter(Boolean):[];
   const extra=(note?'使用者補充：'+note+'\n':'')+(lines.length?'使用者選擇的方向：\n'+lines.join('\n')+'\n':'');
   const lyrT=lyr?'若錄音中有清楚的歌詞，把每個字依序放到對應旋律音的 lyric（中文用繁體字）；聽不清楚的字留空，不要亂猜。':'不需要歌詞。';
   if(trans)return`附上的聲音檔是使用者錄的一段音樂，可能是人聲哼唱、唱歌、口哨，或鋼琴／其他樂器彈奏。請仔細聆聽，把它記成鋼琴譜。
