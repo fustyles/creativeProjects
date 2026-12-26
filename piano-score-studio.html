@@ -1525,7 +1525,7 @@ const FMT=`只輸出一個 JSON 物件，不要任何說明文字或 Markdown。
 - 休止符不用寫，留空即可。每小節長度 = 拍號分子 ×(4 ÷ 分母)。
 - l 只放在右手的旋律音上，每個起音最多一個中文字或一個英文音節。
 - 右手大多在 C4 以上，左手大多在 C4 以下，音域限 A0–C8。
-- 若要求的長度或細節會讓音符非常多，寧可精簡伴奏，也要確保輸出完整、JSON 正確結束。`;
+- 曲子很長時程式會分段請你寫，每次只要完成要求的範圍；不要為了省字而簡化旋律或伴奏，JSON 要完整結束。`;
 const SCORE_SCHEMA={type:'OBJECT',properties:{title:{type:'STRING'},tempo:{type:'NUMBER'},timeSignature:{type:'STRING'},keyFifths:{type:'INTEGER'},pickupBeats:{type:'NUMBER'},
   notes:{type:'ARRAY',items:{type:'OBJECT',properties:{h:{type:'STRING',enum:['R','L']},s:{type:'NUMBER'},d:{type:'NUMBER'},p:{type:'STRING'},l:{type:'STRING'}},required:['h','s','d','p'],propertyOrdering:['h','s','d','p','l']}}},
   required:['title','tempo','timeSignature','keyFifths','notes'],propertyOrdering:['title','tempo','timeSignature','keyFifths','notes']};
@@ -1860,11 +1860,13 @@ ${FMT}`}
 ${JSON.stringify(toAI())}
 請依下列要求改編這首曲子，輸出完整的新曲譜。
 ${free?'使用者的想法：'+free+'\n':''}${lines.length?'使用者選擇的改編方向（請確實做到；若彼此衝突，以「使用者的想法」為準）：\n'+lines.join('\n')+'\n':''}沒有提到的部分盡量保留原曲特色：主旋律的辨識度、調性、拍號與大致長度。
+${origRule(0,endU())}
+${VARI}
 ${(gSel.diff||[]).length?densRule()+'\n':''}${localRule()}
-${lyr?'保留原有歌詞：讓同一句歌詞仍然落在對應的旋律音上。':'不需要保留歌詞。'}
+${lyr&&score.notes.some(n=>n.lyric)?'保留原有歌詞：讓同一句歌詞仍然落在對應的旋律音上。':''}
 ${FMT}`;
 }
-function gPreview(){$('gPrev').textContent=buildPrompt().replace(/以下是目前的鋼琴譜（JSON）：\n.*\n/,'以下是目前的鋼琴譜（JSON）：\n（目前曲譜資料，共 '+score.notes.length+' 個音符）\n')}
+function gPreview(){const pv=previewText();if(pv){$('gPrev').textContent=pv;return}$('gPrev').textContent=buildPrompt().replace(/以下是目前的鋼琴譜（JSON）：\n.*\n/,'以下是目前的鋼琴譜（JSON）：\n（目前曲譜資料，共 '+score.notes.length+' 個音符）\n')}
 $('gCats').addEventListener('click',ev=>{
   const b=ev.target.closest('.opt');if(!b)return;const c=GUIDE.find(x=>x.id===b.dataset.c),id=b.dataset.o;
   let a=(gSel[c.id]||[]).slice();
@@ -2341,7 +2343,7 @@ function scopeInfo(quiet){const k=$('mkScope').value,N=clamp(Math.round(+$('mkBa
     return{kind:k,b,at:mStart(b+1),lenU:N*ML,N,label:'Gemini 寫間奏中',hint:`會在第 ${mNum(b)} 小節後面插入 ${N} 小節間奏，後面的小節自動往後移。`}}
 }
 function scopePrompt(sc,extra){const free=$('aPrompt').value.trim(),lines=gLines().filter(l=>!l.startsWith('- 長度')),B=ML_beats(),beats=sc.lenU/4;
-  const task={sel:`改寫第 ${mNum(sc.a)} 到第 ${mNum(sc.b)} 小節（共 ${sc.N} 小節、${beats} 拍），其他小節保持不變。新的內容要接得上第 ${mNum(sc.a)-1>=mNum(0)?mNum(sc.a)-1:'（無）'} 小節的結尾，並自然進入第 ${mNum(sc.b)+1} 小節。`,
+  const task={sel:`改寫第 ${mNum(sc.a)} 到第 ${mNum(sc.b)} 小節（共 ${sc.N} 小節、${beats} 拍），其他小節保持不變。${sc.a>0?`新的內容要接得上第 ${mNum(sc.a-1)} 小節的結尾，`:'這是曲子的開頭，'}${sc.b<measureCount()-1?`並自然進入第 ${mNum(sc.b+1)} 小節。`:'並在最後明確結束全曲。'}`,
     intro:`為這首曲子寫 ${sc.N} 小節的前奏，放在原本第一小節之前。前奏要預告主旋律的動機或和聲，最後自然引入原曲開頭。`,
     next:`接在曲子最後一小節（第 ${mNum(sc.m-1)} 小節）之後，往下續寫 ${sc.N} 小節的新段落（例如下一段或副歌），延續原曲的風格、調性與動機，並和前面形成對比或推進。`,
     inter:`在第 ${mNum(sc.b)} 小節之後插入 ${sc.N} 小節的間奏（過門），承接前一段的結尾，並自然引入原本的第 ${mNum(sc.b)+1} 小節。`,
@@ -2357,9 +2359,10 @@ function scopePrompt(sc,extra){const free=$('aPrompt').value.trim(),lines=gLines
 - 音符的 s（開始拍）一律從 0 起算（0＝這一段第一小節的第一拍），所有音符都要在 0 到 ${beats} 拍之內結束。
 - 調號、拍號、速度沿用原曲（keyFifths ${score.key}、${score.ts.join('/')}、${score.tempo} BPM）。
 - 雙手都要寫：右手 R 旋律、左手 L 伴奏${(gSel.diff||[]).length?'。':'，織度與難度和原曲相近。'}
+${sc.kind==='sel'?origRule(sc.at,sc.at+sc.lenU)+'\n'+VARI:''}
 ${(gSel.diff||[]).length||sc.kind!=='sel'?densRule():''}
 ${localRule()}
-${free?'使用者的想法：'+free+'\n':''}${lines.length?'使用者選擇的方向（請確實做到）：\n'+lines.join('\n')+'\n':''}${$('aLyr').checked?(sc.kind==='sel'?'保留這幾小節原有的歌詞，讓同一句歌詞仍落在對應的旋律音上。':'若原曲有歌詞，這一段也可以接續填上歌詞（lyric）。'):'不需要歌詞。'}
+${free?'使用者的想法：'+free+'\n':''}${lines.length?'使用者選擇的方向（請確實做到）：\n'+lines.join('\n')+'\n':''}${$('aLyr').checked&&score.notes.some(n=>n.lyric)?(sc.kind==='sel'?'保留這幾小節原有的歌詞，讓同一句歌詞仍落在對應的旋律音上。':'原曲有歌詞，這一段也可以接續填上歌詞（lyric）。'):''}
 ${FMT}`}
 function ML_beats(){return mlen()/4}
 function insertSpace(at,len,intro){const m0=mOf(at);let d=len;
@@ -2637,7 +2640,7 @@ function densT(){const id=(gSel.diff||[])[0],t=DENS[id]||DENS.def,k=mlen()/16;re
 function densRule(){const t=densT();return`- 音符密度（請確實做到，不要寫成兒歌程度）：右手每小節平均 ${t.r[0]}～${t.r[1]} 個起音${$('aLocal').checked?'':`，左手每小節平均 ${t.l[0]}～${t.l[1]} 個起音`}；${t.x}。不要整首都用四分音符或長音。`}
 function localRule(){return $('aLocal').checked?'- 左手只需要每半小節寫一個柱式和弦（三個音）表示和聲，伴奏型態之後會由程式自動產生；請把心力放在右手旋律。\n':''}
 function densOf(notes,bars){const on=[new Set(),new Set()];for(const n of notes)on[n.staff].add(n.start);return{r:on[0].size/bars,l:on[1].size/bars}}
-function densLow(notes,bars){const t=densT(),d=densOf(notes,bars);return d.r<t.r[0]*.75||(!$('aLocal').checked&&d.l<t.l[0]*.75)?d:null}
+function densLow(notes,bars,orig){const t=densT(),d=densOf(notes,bars),r0=Math.max(t.r[0]*.75,orig?orig.r*.8:0),l0=Math.max(t.l[0]*.75,orig?orig.l*.8:0);return d.r<r0||(!$('aLocal').checked&&d.l<l0)?d:null}
 function aiJsonOf(s0){const keep=score;score={...keep,notes:s0.notes};try{return toAI()}finally{score=keep}}
 function enrichPrompt(s0,segBeats){return`以下是你剛寫好的鋼琴譜（JSON），但音符太少、太像兒歌，達不到要求的難度與豐富度：
 ${JSON.stringify(aiJsonOf(s0))}
@@ -2658,11 +2661,11 @@ function localAcc(R){const plan=chordPlan(score.notes,'auto').filter(p=>!R||(p.t
   score.chords=(score.chords||[]).filter(c=>R&&!(c.t>=R[0]&&c.t<R[1]));const prev=R?score.chords.filter(c=>c.t<R[0]).sort((a,b)=>a.t-b.t).pop():null;let last=prev?prev.text:'';
   for(const p of plan){const nm=chordName(p);if(nm!==last)score.chords.push({t:p.t,text:nm});last=nm}score.chords.sort((a,b)=>a.t-b.t);
   harmonize($('aLocalSel').value,{useNames:true,range:R,rate:'auto'});return harmonize.last}
-async function aiStep(label,prompt,segBeats,bars,notes){/* 呼叫一次，必要時自動加花一次 */
+async function aiStep(label,prompt,segBeats,bars,orig){/* 呼叫一次，必要時自動加花一次 */
   aiBusy(true,label);let res=await gemini([{text:prompt}],SCORE_SCHEMA),s0=fromAI(res);
   if(res._partial&&segBeats){aiBusy(true,label+'（回覆被截斷，重試一次）');try{const r2=await gemini([{text:prompt}],SCORE_SCHEMA);if(!r2._partial||fromAI(r2).notes.length>s0.notes.length){res=r2;s0=fromAI(r2)}}catch(e){if(/已取消/.test(e.message))throw e}}
   const B=bars||Math.max(1,Math.ceil(Math.max(...s0.notes.map(n=>n.start+n.dur))/mlen()));
-  if($('aDense').checked&&densLow(s0.notes,B)){aiBusy(true,label+'（音符太少，請 Gemini 加花加密）');
+  if($('aDense').checked&&densLow(s0.notes,B,orig)){aiBusy(true,label+'（音符太少，請 Gemini 加花加密）');
     try{const r2=await gemini([{text:enrichPrompt(s0,segBeats)}],SCORE_SCHEMA),s2=fromAI(r2);if(densOf(s2.notes,B).r>=densOf(s0.notes,B).r){res=r2;s0=s2;s0._enriched=1}}catch(e){if(e.name==='AbortError'||/已取消/.test(e.message))throw e}}
   s0._res=res;return s0}
 async function aiPlanRun(){
@@ -2680,14 +2683,15 @@ async function aiPlanRun(){
     const force=!$('aChunk').checked&&score.notes.length>500;if(force)msg('曲子很長（'+score.notes.length+' 個音符），一次改寫會被截斷，已自動分段處理');
     if(($('aChunk').checked||force)&&N>16){const K=Math.ceil(N/8);for(let k=0;k<K;k++){const a=k*8,b=Math.min(N-1,a+7);
       steps.push({label:`Gemini 改編中（第 ${k+1}/${K} 段）`,kind:'sel',bars:b-a+1,sc:()=>({kind:'sel',a,b,at:mStart(a),lenU:mStart(b)+mLen(b)-mStart(a),N:b-a+1}),
-        extra:`這是分段改編整首曲子的第 ${k+1}/${K} 段：全曲每一段都要套用同樣的改編方向，風格與織體前後一致，並和前一段自然銜接。`})}}
+        extra:`這是分段改編整首曲子的第 ${k+1}/${K} 段：全曲都要套用同樣的改編方向並和前一段自然銜接；${K>2?'這一段的變奏手法要和前一段不同（換一種節奏型或伴奏型），讓全曲層層推進，不要每段都一樣。':'風格前後一致。'}`})}}
     else steps.push({label:'Gemini 改編中',kind:'all',prompt:()=>buildPrompt()})}
   else{const sc=scopeInfo();if(sc.err){aiErr(sc.err);return}steps.push({label:sc.label,kind:'scope',bars:sc.N,sc:()=>sc})}
   stopPlay();let undoPushed=false;
   try{
     for(const st of steps){
       const sc=st.sc?st.sc():null,prompt=sc?scopePrompt(sc,st.extra):st.prompt();
-      const s0=await aiStep(st.label,prompt,sc?sc.lenU/4:(st.bars?st.bars*mlen()/4:null),st.bars,null);if(s0._enriched)enriched++;if(s0._res&&s0._res._partial)partial++;
+      const og=sc&&sc.kind==='sel'?origDens(sc.at,sc.at+sc.lenU):st.kind==='all'?origDens(0,endU()):null;
+      const s0=await aiStep(st.label,prompt,sc?sc.lenU/4:(st.bars?st.bars*mlen()/4:null),st.bars,og);if(s0._enriched)enriched++;if(s0._res&&s0._res._partial)partial++;
       if(!undoPushed){pushUndo();undoPushed=true}
       if(sc){sc.partial=!!(s0._res&&s0._res._partial);applyScope(sc,s0)}
       else{const res=s0._res;score=s0;if(res.pickupBeats>0)score.pickup=Math.round(res.pickupBeats*beatU());
@@ -2699,6 +2703,22 @@ async function aiPlanRun(){
     msg('Gemini 已完成')}
   catch(e){aiBusy(false);aiErr(e.message+(done?`（已完成前 ${done}/${steps.length} 段並保留在譜上，可按 ↶ 復原）`:''));if(done){sel.clear();syncForm();render()}}
 }
+
+/* ---------- 改編時：以原曲的音符密度為底線，並給具體的變奏手法 ---------- */
+function origDens(a,b){const ns=score.notes.filter(n=>n.start>=a&&n.start<b),bars=Math.max(1,(b-a)/mlen());return ns.length?densOf(ns,bars):null}
+function origRule(a,b){const d=origDens(a,b);if(!d)return'';const r=Math.round(d.r*10)/10,l=Math.round(d.l*10)/10;
+  return`- 原曲這${a===0&&b>=endU()?'首':'段'}右手每小節平均 ${r} 個起音、左手 ${l} 個起音。改編後兩手的音符密度都不可以低於原曲${(gSel.diff||[]).length?'（也要符合上面的難度要求）':''}；除非使用者明確要求更簡單，否則不要刪減音符、不要把伴奏簡化成長音或柱式和弦。`}
+const VARI=`- 變奏手法（至少選兩種，並在每一段都明顯做出來，不要只是換幾個音）：節奏變化（把長音改成八分或十六分音型、加入切分或附點）、旋律加花（經過音、鄰音、倚音、音階或琶音跑句）、和聲替換（加七、九和弦，借用和弦或副屬和弦）、伴奏型變化（分解、阿爾貝提、跨八度琶音、八度、和弦脈衝輪流使用）、音域與織體變化（旋律移高八度、加八度或三度雙音、左手加低音線條）、調式或拍子的色彩變化。
+- 左手伴奏要有變化：每 4～8 小節換一種伴奏型，低音線條要有方向感（級進或反向進行），不要整首重複同一個型態。`;
+
+/* 預覽要顯示實際送出的內容：分段時顯示第 1 段 */
+function previewText(){try{const edit=mkCur()==='edit',scope=edit?$('mkScope').value:'new';
+  if(edit&&scope==='all'){const N=measureCount(),force=!$('aChunk').checked&&score.notes.length>500;
+    if(($('aChunk').checked||force)&&N>16){const K=Math.ceil(N/8),b=Math.min(N-1,7),sc={kind:'sel',a:0,b,at:0,lenU:mStart(b)+mLen(b),N:b+1};
+      return`（曲子共 ${N} 小節，會分 ${K} 段、每段 8 小節依序送給 Gemini。以下是第 1 段實際送出的內容）\n\n`+scopePrompt(sc,`這是分段改編整首曲子的第 1/${K} 段：全曲都要套用同樣的改編方向並和前一段自然銜接；${K>2?'這一段的變奏手法要和前一段不同（換一種節奏型或伴奏型），讓全曲層層推進，不要每段都一樣。':'風格前後一致。'}`).replace(/(的片段[^\n]*\n|（JSON[^\n]*\n)\{.*\}\n/,'$1（曲譜資料）\n')}}
+  if(edit&&scope!=='all'){const sc=scopeInfo(true);if(sc.err)return'（'+sc.err+'）';return scopePrompt(sc).replace(/(的片段[^\n]*\n|（JSON[^\n]*\n)\{.*\}\n/,'$1（曲譜資料）\n')}
+  if(!edit){const total=lenBars();if($('aChunk').checked&&total>12){const K=Math.ceil(total/8);return`（全曲 ${total} 小節，會分 ${K} 段、每段 8 小節依序創作。以下是第 1 段實際送出的內容）\n\n`+buildPrompt({bars:8,total,role:roleOf(0,K)})}}
+  }catch(e){}return null}
 /*FEATURES*/
 
 /* ---------- 啟動 ---------- */
