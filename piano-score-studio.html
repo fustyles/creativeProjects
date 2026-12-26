@@ -861,18 +861,35 @@ function tokenize(text){return(String(text).replace(/[，。、！？,.!?；;：
 /* ---------- 音訊 ---------- */
 let AC=null,master=null;
 function audio(){
-  if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();const comp=AC.createDynamicsCompressor();master=AC.createGain();master.gain.value=+$('vol').value;master.connect(comp);comp.connect(AC.destination)}
+  if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'balanced'});
+    const comp=AC.createDynamicsCompressor();comp.threshold.value=-14;comp.knee.value=12;comp.ratio.value=5;comp.attack.value=.004;comp.release.value=.25;
+    master=AC.createGain();master.gain.value=+$('vol').value;master.connect(comp);comp.connect(AC.destination)}
   if(AC.state==='suspended')AC.resume();return AC;
 }
+/* 一個音只用一個振盪器（泛音預先算進波形），比原本省 5～6 倍運算 */
+const WAVES={};
+function waveFor(midi){const b=midi<48?0:midi<72?1:2;
+  if(!WAVES[b]){const amps=[[0,1,.78,.45,.3,.18,.11,.07,.045,.03],[0,1,.42,.18,.09,.05,.03,.02],[0,1,.24,.08,.03,.012]][b];
+    const re=new Float32Array(amps.length),im=new Float32Array(amps.length);amps.forEach((v,i)=>im[i]=v);WAVES[b]=AC.createPeriodicWave(re,im)}
+  return WAVES[b]}
+const voices=new Map();let vlist=[];const MAXV=40;
+function quiet(v,t){try{v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,.012);v.o.stop(t+.1)}catch(e){}v.end=t+.1}
 function tone(midi,t0,dur,vel){
-  const f=440*2**((midi-69)/12),g=AC.createGain(),lp=AC.createBiquadFilter();
-  lp.type='lowpass';lp.frequency.value=Math.min(14000,Math.max(2200,f*7));lp.connect(g);g.connect(master);
-  const pk=.2*vel,decay=Math.max(.5,3.4-(midi-36)*.045),end=t0+dur;
-  g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(pk,t0+.006);
-  g.gain.setTargetAtTime(pk*.35,t0+.01,.15);g.gain.setTargetAtTime(.0001,t0+.3,decay/3);g.gain.setTargetAtTime(.0001,Math.max(end,t0+.02),.06);
-  const lo=clamp((64-midi)/28,0,1);/* 低音補泛音，小喇叭也聽得到 */
-  for(const[mul,type,amp]of[[1,'triangle',1],[2,'sine',.38+.4*lo],[3,'sine',.13+.3*lo],[4,'sine',.05+.18*lo],[5,'sine',.08*lo]]){
-    const o=AC.createOscillator(),a=AC.createGain();o.type=type;o.frequency.value=f*mul;o.detune.value=(mul-1)*1.5;a.gain.value=amp;o.connect(a);a.connect(lp);o.start(t0);o.stop(end+.5)}
+  t0=Math.max(t0,AC.currentTime);
+  const f=440*2**((midi-69)/12),o=AC.createOscillator(),g=AC.createGain();
+  o.setPeriodicWave(waveFor(midi));o.frequency.value=f;o.connect(g);g.connect(master);
+  const pk=.17*vel,decay=Math.max(.5,3.4-(midi-36)*.045),end=t0+Math.max(.04,dur);
+  /* 自然衰減完就停，延音踏板也不會讓已經聽不到的音一直佔著運算 */
+  const rel=Math.min(end,t0+.3+decay*1.7);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(pk,t0+.005);
+  g.gain.setTargetAtTime(pk*.35,t0+.01,.15);g.gain.setTargetAtTime(.0001,t0+.3,decay/3);g.gain.setTargetAtTime(0,rel,.05);
+  o.start(t0);o.stop(rel+.3);
+  /* 同一個音再彈：先把前一個收掉，避免疊在一起變糊 */
+  const pv=voices.get(midi);if(pv&&pv.end>t0)quiet(pv,t0);
+  const v={o,g,t0,end:rel+.3};voices.set(midi,v);
+  /* 同時發聲太多時，收掉最早的音 */
+  const now=AC.currentTime;vlist=vlist.filter(x=>x.end>now);vlist.push(v);
+  if(vlist.length>MAXV){vlist.sort((a,b)=>a.t0-b.t0);for(const x of vlist.splice(0,vlist.length-MAXV))quiet(x,Math.max(now,t0))}
   return g;
 }
 function preview(midi,v){try{audio();tone(midi,AC.currentTime+.01,.35,v||.7)}catch(e){}}
@@ -903,15 +920,15 @@ function startPlay(atV){
   let from=atV;
   if(from==null){const sn=[...sel].map(byId).filter(Boolean);from=0;if(sn.length){const a=Math.min(...sn.map(n=>n.start)),g=X.segs.find(g=>g.m===mOf(a));if(g)from=g.v+a-g.a}}
   const spu=60/score.tempo/4;
-  play={to:[],t0:AC.currentTime+.12,spu,from,ev:X.ev.filter(e=>e.t>=from),i:0,segs:X.segs,end:X.total};
+  play={to:[],hl:[],t0:AC.currentTime+.12,spu,from,ev:X.ev.filter(e=>e.t>=from),i:0,segs:X.segs,end:X.total};
   const tick=()=>{if(!play)return;const lim=AC.currentTime+.5;
     while(play.i<play.ev.length){const e=play.ev[play.i],n=e.n,t=play.t0+(e.t-play.from)*play.spu;if(t>lim)break;const so=soundOf(n);
       tone(n.midi,t,so.d*play.spu,(n.staff?+$('accVol').value:+$('melVol').value)*so.v);
-      const on=Math.max(0,(t-AC.currentTime)*1000),off=on+Math.min(so.d,n.dur*(n.st?.5:1))*play.spu*1000-25,h=n.staff?'l':'r';
-      play.to.push(setTimeout(()=>keyLit(n.midi,h,1),on),setTimeout(()=>keyLit(n.midi,h,-1),Math.max(on+30,off)));play.i++}};
+      play.hl.push({m:n.midi,h:n.staff?'l':'r',on:t,off:t+Math.max(.03,Math.min(so.d,n.dur*(n.st?.5:1))*play.spu-.025),lit:0});play.i++}};
   tick();play.timer=setInterval(tick,60);$('playTx').textContent='停止';$('playIc').setAttribute('d','M1 1H9V9H1Z');msg('播放中：'+$('pPart').selectedOptions[0].textContent+'…');
   placeCaret();const cur=$('cur');cur.style.display='block';
-  const frame=()=>{if(!play)return;const tv=Math.max(play.from,(AC.currentTime-play.t0)/play.spu+play.from);
+  const frame=()=>{if(!play)return;const now=AC.currentTime,tv=Math.max(play.from,(now-play.t0)/play.spu+play.from);
+    play.hl=play.hl.filter(e=>{if(!e.lit&&e.on<=now){e.lit=1;keyLit(e.m,e.h,1)}if(e.lit&&e.off<=now){keyLit(e.m,e.h,-1);return false}return true});
     if(tv>play.end+2){stopPlay();return}
     const g=play.segs.find(g=>tv>=g.v&&tv<g.v+g.len)||play.segs[play.segs.length-1],q=g&&tX(Math.min(g.a+tv-g.v,g.a+g.len-.01));
     if(q){const s=q.s,svg=$('sheet').children[s.i],pr=$('paper').getBoundingClientRect(),r=svg.getBoundingClientRect(),k=r.width/L.W;
@@ -944,7 +961,8 @@ const keyEl={},keyCnt={};
 }
 function keyPaint(m){const e=keyEl[m];if(!e)return;const c=keyCnt[m]||{r:0,l:0};e.classList.toggle('r',c.r>0);e.classList.toggle('l',c.l>0&&!(c.r>0))}
 function keyLit(m,h,d){const c=keyCnt[m]||(keyCnt[m]={r:0,l:0});c[h]=Math.max(0,c[h]+d);keyPaint(m);
-  if(d>0){const e=keyEl[m],k=$('kscroll');if(e&&k.scrollWidth>k.clientWidth+4){const er=e.getBoundingClientRect(),kr=k.getBoundingClientRect();if(er.left<kr.left+20||er.right>kr.right-20)k.scrollLeft+=er.left-kr.left-kr.width/2}}}
+  if(d>0&&kScrollable){const e=keyEl[m],k=$('kscroll');if(e){const er=e.getBoundingClientRect(),kr=k.getBoundingClientRect();if(er.left<kr.left+20||er.right>kr.right-20)k.scrollLeft+=er.left-kr.left-kr.width/2}}}
+let kScrollable=false;const kChk=()=>{const k=$('kscroll');kScrollable=k.scrollWidth>k.clientWidth+4};addEventListener('resize',kChk);setTimeout(kChk,300);
 function keyClear(){for(const m in keyCnt){keyCnt[m]={r:0,l:0};keyPaint(m)}}
 let held=null,kDown=false;
 function kPress(m){if(held&&held.m===m)return;kRelease();try{audio();const g=tone(m,AC.currentTime+.005,8,.9);held={m,g};keyEl[m].classList.add('p');msg('琴鍵：'+nameOf(m))}catch(e){}}
