@@ -342,6 +342,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
           <li>奏法（跳音、重音、保持音、延長記號）套用在選取的音符上；力度標在選取範圍的開頭；漸強、漸弱、踏板套用在整個選取範圍。這些都會影響播放與匯出的 MIDI。</li>
           <li>小節工具（插入、刪除、反覆始／終、第一／二結尾）作用在「目前小節」：所選音符所在的小節，或在空白處點一下的那個小節。反覆記號會在播放與匯出 MIDI 時自動展開。</li>
           <li>弱起拍與自動標和弦名稱在右側「曲譜」分頁；MusicXML 匯出入在「檔案」分頁。</li>
+          <li>電腦鍵盤彈奏（` 開關）：左手 Z S X D C V G B H N J M 一個八度，右手 T 6 Y 7 U I 9 O 0 P - [ ] 一個八度，兩手可同時彈。↑↓ 移八度、空白鍵踩踏板、Shift＋空白鍵播放、Shift＋按鍵為重音。搭配「點琴鍵寫入譜」時，同時按住的鍵會寫成和弦，放開後游標前進；Tab 換時值、\ 附點、Enter 休止、⌫ 退回、←→ 移游標；左手區寫入低音譜表、右手區寫入高音譜表。</li>
           <li>播放時若有選取音符，會從所選位置開始。</li>
           <li>曲譜會自動暫存在這個瀏覽器；要長期保存請用「儲存專案」。</li>
         </ul>
@@ -477,6 +478,12 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .wk.l{background:#7fa8f2}.bk.l{background:#2f6fdb}
 .wk.r{background:#f2697a}.bk.r{background:#d7263d}
 .wk.p{background:#ffd54d}.bk.p{background:#e0a800}
+.kk{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font:700 11px/1 sans-serif;color:#fff;background:#d7263d;border-radius:4px;padding:3px 4px;pointer-events:none}
+.kk.kl2{background:#2f6fdb}
+.wk{position:relative}
+.bk .kk{bottom:8px}
+.pcmode .wk.out{background:#d9d9d9}
+.pcmode .bk.out{opacity:.55}
 .kh{display:flex;align-items:center;gap:8px 10px;margin:0 2px 7px;color:#ccc;font-size:13px;flex-wrap:wrap}
 .sw{display:flex;align-items:center;gap:8px;cursor:pointer;color:#fff;font-weight:500;min-height:36px}
 .sw input{position:absolute;opacity:0;pointer-events:none}
@@ -499,14 +506,16 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 @media print{.kbd{display:none!important}}
 </style>
 <div id="kbd" class="kbd" aria-label="琴鍵"><div class="kh">
+  <label class="sw" title="用筆電鍵盤彈琴：左手 Z～M 一個八度、右手 T～] 一個八度（` 開關）"><input type="checkbox" id="kPC"><i></i><span>電腦鍵盤彈奏</span></label>
   <label class="sw" title="開啟後，點琴鍵就把音符寫進譜裡（藍色游標處）"><input type="checkbox" id="kIn"><i></i><span>點琴鍵寫入譜</span></label>
   <div class="kopt" id="kOpts">
     <select id="kHand" title="寫到哪一手"><option value="auto">自動分手（C4 以上右手）</option><option value="0">都寫右手</option><option value="1">都寫左手</option></select>
     <button id="kChord" title="開啟時，連續按的鍵會疊成同一個和弦；再按一次前進">和弦</button>
     <button id="kRest" title="空一格（休止），時值依左側選擇">休止</button>
     <button id="kBack" title="刪掉剛寫入的音，游標退回 (Backspace)">⌫ 退回</button>
-    <span class="khint">Shift＋點琴鍵＝加到上一個音成和弦</span>
+    <span class="khint">Shift＋點琴鍵＝加到上一個音成和弦；用電腦鍵盤時同時按住的鍵＝和弦</span>
   </div>
+  <span id="kPCinfo" class="khint" style="color:#9fc0ff"></span>
   <div class="kl"><span><i style="background:#d7263d"></i>右手</span><span><i style="background:#2f6fdb"></i>左手</span><span><i style="background:#e0a800"></i>你按的</span></div>
 </div><div id="kscroll"><div id="keys"></div></div></div>
 
@@ -995,6 +1004,69 @@ $('hKbd').onclick=()=>kbdShow($('kbd').classList.contains('off'));
 {let v='1';try{v=localStorage.getItem(STORE+'.kbd')||'1'}catch(e){}kbdShow(v==='1');let kw=0;new ResizeObserver(()=>{const w=$('kscroll').clientWidth;if(w&&Math.abs(w-kw)>40){kw=w;const c=keyEl[60],k=$('kscroll');if(k.scrollWidth>k.clientWidth)k.scrollLeft=c.offsetLeft-k.clientWidth/2}}).observe($('kscroll'))}
 
 
+
+/* ---------- 電腦鍵盤彈奏（左手一個八度＋右手一個八度） ---------- */
+/* 依實體按鍵位置（event.code），不受輸入法與鍵盤語系影響 */
+const PCMAP={KeyZ:0,KeyS:1,KeyX:2,KeyD:3,KeyC:4,KeyV:5,KeyG:6,KeyB:7,KeyH:8,KeyN:9,KeyJ:10,KeyM:11,
+  KeyT:12,Digit6:13,KeyY:14,Digit7:15,KeyU:16,KeyI:17,Digit9:18,KeyO:19,Digit0:20,KeyP:21,Minus:22,BracketLeft:23,BracketRight:24};
+const PCLAB={KeyZ:'Z',KeyS:'S',KeyX:'X',KeyD:'D',KeyC:'C',KeyV:'V',KeyG:'G',KeyB:'B',KeyH:'H',KeyN:'N',KeyJ:'J',KeyM:'M',
+  KeyT:'T',Digit6:'6',KeyY:'Y',Digit7:'7',KeyU:'U',KeyI:'I',Digit9:'9',KeyO:'O',Digit0:'0',KeyP:'P',Minus:'-',BracketLeft:'[',BracketRight:']'};
+const pc={on:false,base:48,down:new Map(),ped:false,sus:[],chordT:null,warned:false};
+function pcRange(){return`左手 ${nameOf(pc.base)}–${nameOf(pc.base+11)}｜右手 ${nameOf(pc.base+12)}–${nameOf(pc.base+24)}`}
+function pcLabels(){
+  document.querySelectorAll('#keys .kk').forEach(e=>e.remove());
+  for(const m in keyEl)keyEl[m].classList.toggle('out',pc.on&&(m<pc.base||m>pc.base+24));
+  if(!pc.on)return;
+  for(const code in PCMAP){const e=keyEl[pc.base+PCMAP[code]];if(e)e.insertAdjacentHTML('beforeend',`<span class="kk${PCMAP[code]<12?' kl2':''}">${PCLAB[code]}</span>`)}
+  const k=$('kscroll'),c=keyEl[pc.base+12];if(c&&k.scrollWidth>k.clientWidth)k.scrollLeft=c.offsetLeft-k.clientWidth/2;
+}
+function pcInfo(){$('kPCinfo').textContent=pc.on?pcRange()+'　↑↓ 移八度 · 空白鍵＝踏板'+(pc.ped?'（踩下）':'')+' · Shift＋空白鍵＝播放':''}
+function pcSet(on){pc.on=on;$('kPC').checked=on;if(!on)pcAllOff();if(on&&$('kbd').classList.contains('off'))kbdShow(true);$('kbd').classList.toggle('pcmode',on);pcLabels();pcInfo();
+  msg(on?'電腦鍵盤彈奏已開啟：'+pcRange()+'。按 ` 或 Esc 關閉':'已關閉電腦鍵盤彈奏，快捷鍵恢復正常')}
+$('kPC').onchange=()=>{pcSet($('kPC').checked);$('kPC').blur()};
+function relG(g){try{const t=AC.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(Math.max(g.gain.value,.0001),t);g.gain.setTargetAtTime(.0001,t,.09)}catch(e){}}
+function pcAllOff(){for(const[,v]of pc.down){relG(v.g);keyEl[v.m]&&keyEl[v.m].classList.remove('p')}pc.down.clear();pc.sus.forEach(relG);pc.sus=[];pc.ped=false;pc.chordT=null}
+function pcInsert(m,staff,first){
+  const dur=curDur();if(first){pc.chordT=kin.t}const t=pc.chordT;
+  if(score.notes.some(n=>n.staff===staff&&n.start===t&&n.midi===m))return;
+  pushUndo();if(first&&st.ripple&&!score.notes.some(q=>q.staff===staff&&q.start===t))shiftAfter(staff,t,dur);
+  const n={id:nid(),staff,start:t,dur,midi:m};score.notes.push(n);
+  const last=kin.hist[kin.hist.length-1];if(!first&&last&&last.t===t)last.ids.push(n.id);else kin.hist.push({t,ids:[n.id],dur,adv:true});
+  if(first)sel.clear();sel.add(n.id);render();msg('已寫入 '+[...sel].map(byId).filter(Boolean).map(q=>nameOf(q.midi)).join('＋')+' · '+caretTxt());
+}
+const DURCYC=[16,8,4,2,1];
+const isTyping=tg=>tg&&tg.matches&&tg.matches('textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=file])');
+addEventListener('keydown',ev=>{
+  const tg=ev.target;if(isTyping(tg))return;
+  if(ev.code==='Backquote'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){ev.preventDefault();ev.stopImmediatePropagation();pcSet(!pc.on);return}
+  if(!pc.on||ev.ctrlKey||ev.metaKey||ev.altKey)return;
+  const c=ev.code;
+  if(c in PCMAP||['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','Backslash','Enter','Backspace','Escape'].includes(c)){ev.preventDefault();ev.stopImmediatePropagation()}else return;
+  if((ev.key==='Process'||ev.isComposing)&&!pc.warned){pc.warned=true;msg('偵測到中文輸入法：若按鍵沒有聲音，請切換成英文輸入（仍可使用）',1)}
+  if(ev.repeat)return;
+  if(c in PCMAP){const m=pc.base+PCMAP[c];if(m>108||pc.down.has(c))return;
+    const first=pc.down.size===0;audio();const g=tone(m,AC.currentTime+.005,8,(PCMAP[c]<12?+$('accVol').value:+$('melVol').value)*(ev.shiftKey?1.3:1));
+    pc.down.set(c,{m,g});keyEl[m]&&keyEl[m].classList.add('p');
+    if(kin.on&&!play)pcInsert(m,PCMAP[c]<12?1:0,first);else msg('彈奏：'+[...pc.down.values()].map(v=>nameOf(v.m)).join('＋'));return}
+  if(c==='Escape'){pcSet(false);return}
+  if(c==='Space'){if(ev.shiftKey){play?stopPlay():startPlay();return}pc.ped=true;pcInfo();return}
+  if(c==='ArrowUp'||c==='ArrowDown'){pcAllOff();pc.base=clamp(pc.base+(c==='ArrowUp'?12:-12),24,84);pcLabels();pcInfo();msg('音域：'+pcRange());return}
+  if(c==='Tab'){const i=DURCYC.indexOf(st.dur);setDur(DURCYC[mod(i+(ev.shiftKey?-1:1),DURCYC.length)]);msg('時值：'+DURN[curDur()]);return}
+  if(c==='Backslash'){$('bDot').click();msg('時值：'+DURN[curDur()]);return}
+  if(!kin.on){if(['Enter','Backspace','ArrowLeft','ArrowRight'].includes(c))msg('打開「點琴鍵寫入譜」後，可用 Enter 休止、⌫ 退回、←→ 移游標',1);return}
+  if(c==='Enter'){$('kRest').click();return}
+  if(c==='Backspace'){kBack();return}
+  if(c==='ArrowLeft'||c==='ArrowRight'){kin.t=Math.max(0,kin.t+(c==='ArrowLeft'?-1:1)*curDur());kin.hist=[];sel.clear();render();msg(caretTxt())}
+},true);
+addEventListener('keyup',ev=>{
+  if(!pc.on)return;const c=ev.code;
+  if(c==='Space'){pc.ped=false;pc.sus.forEach(relG);pc.sus=[];pcInfo();return}
+  const v=pc.down.get(c);if(!v)return;pc.down.delete(c);keyEl[v.m]&&keyEl[v.m].classList.remove('p');
+  if(pc.ped)pc.sus.push(v.g);else relG(v.g);
+  if(!pc.down.size&&pc.chordT!=null&&kin.on){kin.t=pc.chordT+curDur();pc.chordT=null;render();msg(caretTxt())}
+},true);
+addEventListener('blur',()=>{if(pc.on)pcAllOff()});
+
 /* ---------- 點琴鍵寫入譜 ---------- */
 const kin={on:false,t:0,chord:false,hist:[]};
 function caretInit(){const ns=[...sel].map(byId).filter(Boolean);kin.t=ns.length?Math.max(...ns.map(n=>n.start+n.dur)):endU()}
@@ -1027,7 +1099,7 @@ function kBack(){
 function kinSet(on){kin.on=on;$('kIn').checked=on;$('kOpts').classList.toggle('on',on);kin.hist=[];kin.chord=false;$('kChord').classList.remove('on');
   if(on){caretInit();if($('kbd').classList.contains('off'))kbdShow(true);if(st.mode==='add')setMode('select')}
   render();msg(on?'點琴鍵寫入譜：時值用左側「時值」選擇，點譜上空白處可移動藍色游標 · '+caretTxt():'已關閉琴鍵寫入')}
-$('kIn').onchange=()=>kinSet($('kIn').checked);
+$('kIn').onchange=()=>{kinSet($('kIn').checked);$('kIn').blur()};
 $('kChord').onclick=()=>{if(kin.chord){kAdvance();kin.chord=false}else kin.chord=true;$('kChord').classList.toggle('on',kin.chord);placeCaret();msg(caretTxt())};
 $('kRest').onclick=()=>{kAdvance();kin.t+=curDur();kin.hist.push({t:kin.t,ids:[],dur:0,adv:true});render();msg('已空一格 · '+caretTxt())};
 $('kBack').onclick=kBack;
