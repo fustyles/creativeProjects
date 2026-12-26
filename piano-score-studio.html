@@ -444,6 +444,18 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
       <button class="btn" id="sTry" title="播放前 4 小節試聽">試聽前 4 小節</button>
       <button class="btn" id="sClearL">清除左手</button>
       <button class="btn" id="sClearR">清除右手</button>
+      <h3>變奏產生器（不需 AI）</h3>
+      <p class="note">保留旋律骨架（每拍的主要音），改成新的節奏型、加花與伴奏型。長曲會每隔幾小節換一種手法，層層推進，每一段都保證有明顯變化。有歌詞的拍子只加和聲、不改節奏，歌詞不會跑掉。</p>
+      <label>變奏手法<select id="vTech"></select></label>
+      <div class="row">
+        <label>華麗程度<select id="vLvl"><option value="1">清淡</option><option value="2" selected>中等</option><option value="3">華麗</option></select></label>
+        <label>每幾小節換手法<select id="vSec"><option value="4">4</option><option value="8" selected>8</option><option value="16">16</option></select></label>
+      </div>
+      <label>左手<select id="vLH"><option value="rotate">跟著換伴奏型</option><option value="keep">保持原本的左手</option></select></label>
+      <label class="ck"><input type="checkbox" id="vRange"> 只套用到選取的小節</label>
+      <button class="btn pr" id="vGo">產生變奏</button>
+      <button class="btn" id="vTry" title="播放前 8 小節試聽">試聽前 8 小節</button>
+      <p class="note" id="vStat"></p>
       <h3>和弦名稱</h3>
       <p class="note">依雙手的音自動判斷每半小節的和弦，標在譜表上方。也可以選音符後按左側「和弦名」手動輸入。</p>
       <button class="btn pr" id="sChords">自動標上和弦名稱</button>
@@ -567,6 +579,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
           <label class="ck"><input type="checkbox" id="aChunk" checked> 長曲分段寫，每段 8 小節（比較不會偷工減料）</label>
           <label class="ck"><input type="checkbox" id="aLocal"> 左手交給伴奏產生器（Gemini 只寫旋律與和聲）</label>
           <label id="aLocalL" style="display:none">伴奏型態<select id="aLocalSel"></select></label>
+          <label class="ck"><input type="checkbox" id="aVary" checked> Gemini 改完如果和原曲太像（六成以上的音沒變），自動用變奏產生器加上變化（不用額度）</label>
           <p class="note">模型選 <b>gemini-pro-latest</b>（在上方「Gemini 連線設定」）通常寫得更豐富，但速度較慢、額度用得較多。</p>
         </details>
         <p class="note" id="aHint"></p>
@@ -2671,7 +2684,7 @@ async function aiStep(label,prompt,segBeats,bars,orig){/* 呼叫一次，必要�
 async function aiPlanRun(){
   const edit=mkCur()==='edit',scope=edit?$('mkScope').value:'new';
   if(edit&&scope==='all'&&!$('aPrompt').value.trim()&&!gLines().length){aiErr('請至少選一個改編方向（例如「改編方式」），或在文字框寫下想法');return}
-  const wasPlaying=!!play,steps=[];let done=0,enriched=0,partial=0;
+  const wasPlaying=!!play,steps=[];let done=0,enriched=0,partial=0,varied=0,vcp=null;
   /* 規劃要分幾次呼叫 */
   if(!edit){const total=lenBars(),chunk=$('aChunk').checked&&total>12?8:0;
     if(!chunk)steps.push({label:'Gemini 創作中',kind:'new',prompt:()=>buildPrompt()});
@@ -2693,13 +2706,17 @@ async function aiPlanRun(){
       const og=sc&&sc.kind==='sel'?origDens(sc.at,sc.at+sc.lenU):st.kind==='all'?origDens(0,endU()):null;
       const s0=await aiStep(st.label,prompt,sc?sc.lenU/4:(st.bars?st.bars*mlen()/4:null),st.bars,og);if(s0._enriched)enriched++;if(s0._res&&s0._res._partial)partial++;
       if(!undoPushed){pushUndo();undoPushed=true}
+      const isEdit=edit&&(sc?sc.kind==='sel':st.kind==='all'),R0=sc?[sc.at,sc.at+sc.lenU]:[0,endU()],before=isEdit?score.notes.filter(n=>n.start>=R0[0]&&n.start<R0[1]).map(n=>({...n})):null;
       if(sc){sc.partial=!!(s0._res&&s0._res._partial);applyScope(sc,s0)}
       else{const res=s0._res;score=s0;if(res.pickupBeats>0)score.pickup=Math.round(res.pickupBeats*beatU());
         if(st.bars){score.notes=score.notes.filter(n=>n.start<st.bars*mlen());}}
       if($('aLocal').checked){const R=sc?[sc.at,sc.at+sc.lenU]:null;localAcc(R)}
+      if(isEdit&&$('aVary').checked){const R1=sc?R0:[0,endU()],aft=score.notes.filter(n=>n.start>=R1[0]&&n.start<R1[1]),sm=vSim(before,aft);
+        if(sm.r>=.6||(!$('aLocal').checked&&sm.l>=.6)){aiBusy(true,st.label+'（和原曲太像，用變奏產生器加上變化）');
+          const lv=/華麗|豐富|炫技|熱鬧/.test($('aPrompt').value)?3:2;varySections(R1,{tech:'auto',lvl:lv,sec:8,k0:steps.indexOf(st),lh:sm.l>=.6&&!$('aLocal').checked?'rotate':'keep'});varied++}}
       done++;sel.clear();syncForm();render()}
     aiBusy(false);const h=$('aLocal').checked&&harmonize.last;
-    $('aiStat').textContent=`完成：${score.notes.length} 個音符、${measureCount()} 小節`+(steps.length>1?`（分 ${steps.length} 段完成）`:'')+(enriched?`，其中 ${enriched} 段已自動加花`:'')+(h?`，左手用「${ACCN[h.st]}」`:'')+'。'+(partial?'有 '+partial+' 段 Gemini 的回覆不完整（太長被截斷）'+(steps.length>1?'，那一段沒寫到的小節保留原曲，可選取那幾小節再用「只改選取的小節」補寫。':'，已保留完整的部分；可勾選「長曲分段寫」或把長度選短再試。'):'')+'不滿意可按 ↶ 復原。'+(wasPlaying?'（已停止播放舊曲譜）':'');
+    $('aiStat').textContent=`完成：${score.notes.length} 個音符、${measureCount()} 小節`+(steps.length>1?`（分 ${steps.length} 段完成）`:'')+(enriched?`，其中 ${enriched} 段已自動加花`:'')+(h?`，左手用「${ACCN[h.st]}」`:'')+(varied?`；另有 ${varied} 段 Gemini 改得和原曲太像，已用變奏產生器加上變化`:'')+'。'+(partial?'有 '+partial+' 段 Gemini 的回覆不完整（太長被截斷）'+(steps.length>1?'，那一段沒寫到的小節保留原曲，可選取那幾小節再用「只改選取的小節」補寫。':'，已保留完整的部分；可勾選「長曲分段寫」或把長度選短再試。'):'')+'不滿意可按 ↶ 復原。'+(wasPlaying?'（已停止播放舊曲譜）':'');
     msg('Gemini 已完成')}
   catch(e){aiBusy(false);aiErr(e.message+(done?`（已完成前 ${done}/${steps.length} 段並保留在譜上，可按 ↶ 復原）`:''));if(done){sel.clear();syncForm();render()}}
 }
@@ -2719,6 +2736,69 @@ function previewText(){try{const edit=mkCur()==='edit',scope=edit?$('mkScope').v
   if(edit&&scope!=='all'){const sc=scopeInfo(true);if(sc.err)return'（'+sc.err+'）';return scopePrompt(sc).replace(/(的片段[^\n]*\n|（JSON[^\n]*\n)\{.*\}\n/,'$1（曲譜資料）\n')}
   if(!edit){const total=lenBars();if($('aChunk').checked&&total>12){const K=Math.ceil(total/8);return`（全曲 ${total} 小節，會分 ${K} 段、每段 8 小節依序創作。以下是第 1 段實際送出的內容）\n\n`+buildPrompt({bars:8,total,role:roleOf(0,K)})}}
   }catch(e){}return null}
+
+/* ---------- 變奏產生器：保留每拍旋律骨架，換節奏型、加花與伴奏型 ---------- */
+const VTECH=[['orn','裝飾音','長音後面加鄰音裝飾'],['third','三度和聲','旋律下方加三度，八分音重複'],['eighth','八分加花','每拍兩個八分音，用經過音連到下一個音'],['arp','分解和弦','每拍從旋律音往上分解和弦'],['run','十六分跑句','用音階跑句連接旋律音'],['oct','八度強奏','旋律加低八度與和弦音'],['sync','切分節奏','3+3+2 切分，流行感']];
+const VDEN={orn:12,third:8,eighth:8,arp:16,run:16,oct:8,sync:5};const VTN={};VTECH.forEach(t=>VTN[t[0]]=t[1]);
+const VSEQ={1:['orn','third','eighth','third','orn','eighth'],2:['orn','eighth','third','arp','run','oct'],3:['eighth','arp','run','sync','oct','run']};
+const VLH={1:['three','alberti','wide','eight'],2:['alberti','eight','wide','up','octchord','syncop'],3:['eight','wide','tremolo','octchord','syncop','arp']},VLH3=['waltz','three','wide','arp'];
+function vPick(list,k){if(k<list.length)return list[k];const h=list.length>>1;return list[h+(k-list.length)%(list.length-h)]}
+function vScale(){const t=mod(score.key*7,12);return[0,2,4,5,7,9,11].map(i=>mod(t+i,12))}
+function vStep(m,k,sc){let v=m;const d=k>0?1:-1;for(let i=0;i<Math.abs(k);i++){do v+=d;while(!sc.includes(mod(v,12)))}return v}
+function vAbove(m,pcs){let v=m+1;while(!pcs.includes(mod(v,12)))v++;return v}
+function vBelow(m,pcs){let v=m-1;while(!pcs.includes(mod(v,12)))v--;return v}
+function vFig(tech,x,y,pcs,S,sc){const up=vStep(x,1,sc),E=(a,l,ps)=>({a,l,ps});if(y==null)y=x;const d=Math.sign(y-x);
+  switch(tech){
+  case'orn':return S>=4?[E(0,2,[x]),E(2,1,[up]),E(3,1,[x])]:[E(0,2,[x]),E(2,1,[up])];
+  case'third':{const t=vStep(x,-2,sc);return S>=4?[E(0,2,[x,t]),E(2,2,[x,t])]:[E(0,2,[x,t]),E(2,1,[x,t])]}
+  case'eighth':{const p=d?vStep(x,d,sc):up;return S>=4?[E(0,2,[x]),E(2,2,[p])]:[E(0,2,[x]),E(2,1,[p])]}
+  case'arp':{const c1=vAbove(x,pcs),c2=vAbove(c1,pcs);return S>=4?[E(0,1,[x]),E(1,1,[c1]),E(2,1,[c2]),E(3,1,[c1])]:[E(0,1,[x]),E(1,1,[c1]),E(2,1,[c2])]}
+  case'run':{const out=[E(0,1,[x])];for(let i=1;i<S;i++){let v;if(!d)v=i%2?vStep(x,i===1?1:-1,sc):x;else{v=vStep(x,i*d,sc);if(d>0?v>=y:v<=y)v=vStep(y,-d*(S-i),sc)}out.push(E(i,1,[v]))}return out}
+  case'oct':{const inn=vBelow(x,pcs),ps=inn>x-12?[x,inn,x-12]:[x,x-12];return S>=4?[E(0,2,ps),E(2,2,[x,x-12])]:[E(0,2,ps),E(2,1,[x,x-12])]}
+  }return[E(0,S,[x])]}
+function varyRange(R,tech,lvl,lh,plan){
+  const B=score.ts[1]===8&&score.ts[0]%3===0?6:beatU(),S=B%4===0?4:B%3===0?3:B,SL=B/S,sc=vScale(),last=endU();
+  const rhAll=score.notes.filter(n=>n.staff===0),rh=rhAll.filter(n=>n.start>=R[0]&&n.start<R[1]);
+  if(lh!=='keep'){const ok=(score.ts[0]%3===0?VLH3:VLH[lvl]).filter(i=>ACCN[i]);harmonize(lh||vPick(ok.length?ok:['alberti'],plan.k),{range:R,rate:'auto',useNames:true})}
+  if(!rh.length)return 0;
+  const pcsAt=t=>{const p=plan.cp.find(q=>t>=q.t&&t<q.t+q.len)||plan.cp[plan.cp.length-1];return p.c.iv.map(i=>mod(p.tonic+i,12))};
+  const skel=t=>{let c=rhAll.filter(n=>n.start<=t&&n.start+n.dur>t);if(!c.length)c=rhAll.filter(n=>n.start>t&&n.start<t+B);if(!c.length)return null;
+    const s0=Math.min(...c.map(n=>n.start));return Math.max(...c.filter(n=>n.start===s0||n.start<=t).map(n=>n.midi))};
+  const out=[],keep=[],lastBar=mStart(mOf(last-1));const fit=m=>{while(m>96)m-=12;while(m<55)m+=12;return m};
+  const add=(a,l,ps)=>{for(const m of ps)out.push({id:nid(),staff:0,start:a,dur:Math.max(1,l),midi:clamp(fit(m),48,100)})};
+  for(let m=mOf(R[0]);m<=mOf(R[1]-1);m++){const a=mStart(m),len=mLen(m),bar=rh.filter(n=>n.start>=a&&n.start<a+len);
+    if(a>=lastBar&&R[1]>=last){keep.push(...bar);continue}/* 最後一小節保留原樣，好好結束 */
+    const lyr=bar.some(n=>n.lyric);
+    if(tech==='sync'&&len===16&&!lyr){[[0,6],[6,6],[12,4]].forEach(([o,l],i)=>{const x=skel(a+(i===1?8:o));if(x==null)return;const pcs=pcsAt(a+o);add(a+o,l,[x,vBelow(x,pcs)])});
+      for(let q=0;q<2;q++){const x=skel(a+4+q*8);if(x!=null&&q===0)add(a+4,2,[vStep(x,1,sc)])}continue}
+    for(let b=a;b<a+len;b+=B){const beatN=bar.filter(n=>n.start>=b&&n.start<b+B);
+      if(beatN.some(n=>n.lyric)){/* 有歌詞：保留原本節奏，只加和聲 */keep.push(...beatN);
+        const tops={};beatN.forEach(n=>{if(!tops[n.start]||n.midi>tops[n.start].midi)tops[n.start]=n});
+        Object.values(tops).forEach(n=>{const t2=tech==='oct'?n.midi-12:vStep(n.midi,-2,sc);out.push({id:nid(),staff:0,start:n.start,dur:n.dur,midi:clamp(t2,48,100)})});
+        /* 歌詞音是長音時，後半拍加上變奏音型（不放歌詞），節奏有變化、歌詞仍對齊 */
+        const ts=Object.keys(tops).map(Number);if(ts.length===1&&ts[0]===b&&tops[b].dur>=B){const x=tops[b].midi,t=tech==='sync'?'eighth':tech;
+          for(const e of vFig(t,x,skel(b+B),pcsAt(b),Math.min(S,Math.round((a+len-b)/SL)),sc))if(e.a>0)add(b+Math.round(e.a*SL),Math.round(e.l*SL),e.ps)}
+        continue}
+      const x=skel(b);if(x==null)continue;const y=skel(b+B),pcs=pcsAt(b),t=tech==='sync'?'eighth':tech;
+      for(const e of vFig(t,x,y,pcs,Math.min(S,Math.round((a+len-b)/SL)),sc))add(b+Math.round(e.a*SL),Math.round(e.l*SL),e.ps)}}
+  score.notes=score.notes.filter(n=>!(n.staff===0&&n.start>=R[0]&&n.start<R[1])).concat(keep,out);normalize(score.notes);return out.length}
+function varySections(R,o){const cp=chordPlan(score.notes,'auto'),SEC=o.sec||8,a0=mOf(R[0]),a1=mOf(R[1]-1),used=[];let k=o.k0||0;
+  for(let m=a0;m<=a1;m+=SEC,k++){const b=Math.min(a1,m+SEC-1),r=[mStart(m),mStart(b)+mLen(b)];let tech=o.tech==='auto'?vPick(VSEQ[o.lvl],k):o.tech;
+    if(o.tech==='auto'&&o.lvl>=2){/* 原曲本來就很密時，不要越變越簡單 */const on=new Set(score.notes.filter(n=>n.staff===0&&n.start>=r[0]&&n.start<r[1]).map(n=>n.start)).size/(b-m+1)*16/mlen();
+      if(VDEN[tech]<on*.9)tech=k%2?'run':'arp'}
+    varyRange(r,tech,o.lvl,o.lh==='rotate'?null:o.lh,{cp,k});used.push(tech)}return used}
+function vRangeSel(){if(!$('vRange').checked)return[0,endU()];const ns=selNotes();if(!ns.length){needSel('請先選取要變奏的小節，或取消勾選「只套用到選取的小節」');return null}
+  const a=mOf(Math.min(...ns.map(n=>n.start))),b=mOf(Math.max(...ns.map(n=>n.start+n.dur))-1);return[mStart(a),mStart(b)+mLen(b)]}
+function vOpt(){return{tech:$('vTech').value,lvl:+$('vLvl').value,sec:+$('vSec').value,lh:$('vLH').value}}
+$('vTech').innerHTML='<option value="auto">自動層層推進（每段換一種）</option>'+VTECH.map(t=>`<option value="${t[0]}">${t[1]}－${t[2]}</option>`).join('');
+$('vGo').onclick=()=>{if(!score.notes.some(n=>n.staff===0)){msg('右手沒有旋律，無法變奏',1);return}const R=vRangeSel();if(!R)return;stopPlay();pushUndo();
+  const before=score.notes.length,used=varySections(R,vOpt());sel.clear();render();const u=[...new Set(used)].map(t=>VTN[t]).join('、');
+  $('vStat').textContent=`已產生變奏：${used.length} 段，用了 ${u}；音符 ${before} → ${score.notes.length}。不滿意可按 ↶ 復原，或換一種華麗程度再試。`;msg('變奏完成（可按 ↶ 復原）')};
+$('vTry').onclick=()=>{const R=vRangeSel();if(!R)return;const keep=snap(),cur=JSON.parse(keep),r=[R[0],Math.min(R[1],R[0]+8*mlen())];varySections(r,vOpt());const ns=score.notes;score=cur;
+  const cur2=score;score={...cur2,notes:ns};startPlay(r[0],{to:r[1],quiet:true});score=cur2;msg('試聽變奏（不會改動曲譜）')};
+/* Gemini 結果和原曲太像時的比對 */
+function vSim(before,after){const k=n=>n.start+':'+n.midi,A=new Set(after.map(k)),r=before.filter(n=>n.staff===0),l=before.filter(n=>n.staff===1);
+  const f=x=>x.length?x.filter(n=>A.has(k(n))).length/x.length:0;return{r:f(r),l:f(l)}}
 /*FEATURES*/
 
 /* ---------- 啟動 ---------- */
