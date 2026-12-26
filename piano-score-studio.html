@@ -569,9 +569,10 @@ const curDur=()=>st.dot&&st.dur>1?st.dur*1.5:st.dur;
 
 /* ---------- 狀態 ---------- */
 function snap(){return JSON.stringify(score)}
-function pushUndo(){undoS.push(snap());if(undoS.length>150)undoS.shift();redoS=[]}
-function undo(){if(!undoS.length)return;redoS.push(snap());score=JSON.parse(undoS.pop());sel.clear();syncForm();render()}
-function redo(){if(!redoS.length)return;undoS.push(snap());score=JSON.parse(redoS.pop());sel.clear();syncForm();render()}
+function pushUndo(){undoS.push(snap());if(undoS.length>150)undoS.shift();redoS=[];
+  if(play&&!play.pend){play.pend=1;setTimeout(()=>{if(play){const tv=Math.max(0,Math.floor((AC.currentTime-play.t0)/play.spu+play.from));startPlay(tv)}},0)}}/* 播放中修改：從目前位置用新內容接著播 */
+function undo(){if(!undoS.length)return;stopPlay();redoS.push(snap());score=JSON.parse(undoS.pop());sel.clear();syncForm();render()}
+function redo(){if(!redoS.length)return;stopPlay();undoS.push(snap());score=JSON.parse(redoS.pop());sel.clear();syncForm();render()}
 function normalize(ns){
   for(const sf of[0,1]){
     const a=ns.filter(n=>n.staff===sf).sort((x,y)=>x.start-y.start||x.midi-y.midi);
@@ -1080,14 +1081,14 @@ function download(name,blob){const a=document.createElement('a');a.href=URL.crea
 const fname=ext=>(score.title||'琴譜').replace(/[\\\/:*?"<>|]/g,'_')+ext;
 $('hMidi').onclick=$('fMidi').onclick=()=>{if(!score.notes.length){msg('曲譜是空的，沒有可匯出的音符',1);return}download(fname('.mid'),toMidi());msg('已匯出 MIDI：'+fname('.mid'))};
 $('mFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const s=importMidi(await f.arrayBuffer());s.title=f.name.replace(/\.(mid|midi)$/i,'');pushUndo();score=adopt(s);sel.clear();syncForm();render();msg(`已匯入「${s.title}」：${score.notes.length} 個音符`)}
+  try{const s=importMidi(await f.arrayBuffer());s.title=f.name.replace(/\.(mid|midi)$/i,'');stopPlay();pushUndo();score=adopt(s);sel.clear();syncForm();render();msg(`已匯入「${s.title}」：${score.notes.length} 個音符`)}
   catch(err){msg('MIDI 匯入失敗：'+err.message,1)}};
 $('hSave').onclick=()=>$('fJson').click();
 $('fJson').onclick=()=>{download(fname('.json'),new Blob([JSON.stringify({app:'法蘭斯琴譜工坊',version:1,score},null,1)],{type:'application/json'}));msg('已儲存編輯檔：'+fname('.json')+'（含音符、歌詞、速度、拍號、調號，用「開啟編輯檔」可繼續編輯）')};
 $('jFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const j=JSON.parse(await f.text());pushUndo();score=adopt(j.score||j);sel.clear();syncForm();render();msg('已開啟：'+score.title)}catch(err){msg('無法開啟這個檔案：'+err.message,1)}};
+  try{const j=JSON.parse(await f.text());stopPlay();pushUndo();score=adopt(j.score||j);sel.clear();syncForm();render();msg('已開啟：'+score.title)}catch(err){msg('無法開啟這個檔案：'+err.message,1)}};
 $('fPrint').onclick=()=>{sel.clear();render();setTimeout(()=>window.print(),50)};
-$('fNew').onclick=()=>{pushUndo();score=adopt({title:'未命名',tempo:96,ts:[4,4],key:0,measures:8,notes:[]});sel.clear();syncForm();render();msg('已建立新曲譜（可按 ↶ 復原）')};
+$('fNew').onclick=()=>{stopPlay();pushUndo();score=adopt({title:'未命名',tempo:96,ts:[4,4],key:0,measures:8,notes:[]});sel.clear();syncForm();render();msg('已建立新曲譜（可按 ↶ 復原）')};
 $('fDemo').onclick=()=>{pushUndo();loadDemo();msg('已載入範例')};
 
 /* ---------- 簡譜與自動伴奏 ---------- */
@@ -1148,7 +1149,7 @@ function autoChords(){if(!score.notes.length){msg('曲譜是空的',1);return}
 $('sHarm').onclick=()=>{pushUndo();if(harmonize($('sAcc').value)){render();msg('已產生左手伴奏（可按 ↶ 復原）')}else undoS.pop()};
 $('sClearL').onclick=()=>{pushUndo();score.notes=score.notes.filter(n=>n.staff===0);sel.clear();render()};
 $('sClearR').onclick=()=>{pushUndo();score.notes=score.notes.filter(n=>n.staff===1);sel.clear();render()};
-$('jLocal').onclick=()=>{try{const s=parseJianpu($('jText').value);pushUndo();score=adopt(s);if($('jAcc').value!=='none')harmonize($('jAcc').value);sel.clear();syncForm();render();msg(`簡譜已轉換：${score.notes.length} 個音符`)}catch(e){msg(e.message,1)}};
+$('jLocal').onclick=()=>{try{const s=parseJianpu($('jText').value);stopPlay();pushUndo();score=adopt(s);if($('jAcc').value!=='none')harmonize($('jAcc').value);sel.clear();syncForm();render();msg(`簡譜已轉換：${score.notes.length} 個音符`)}catch(e){msg(e.message,1)}};
 
 /* ---------- Gemini ---------- */
 const FMT=`只輸出一個 JSON 物件，不要任何說明文字或 Markdown。為了節省長度，音符用短欄位名稱。格式：
@@ -1241,8 +1242,8 @@ function toAI(){return{title:score.title,tempo:score.tempo,timeSignature:score.t
   notes:score.notes.slice().sort((a,b)=>a.start-b.start||b.staff-a.staff||a.midi-b.midi).map(n=>{const o={h:n.staff?'L':'R',s:n.start/4,d:n.dur/4,p:aiName(n.midi)};if(n.lyric)o.l=n.lyric;return o})}}
 async function runAI(label,parts,after){
   aiBusy(true,label);
-  try{const res=await gemini(parts,SCORE_SCHEMA);const s=fromAI(res);if(res.pickupBeats>0)s.pickup=Math.round(res.pickupBeats*beatU());pushUndo();score=s;if(after)after();sel.clear();syncForm();render();
-    aiBusy(false);$('aiStat').textContent=res._partial?`Gemini 的回覆不完整（${res._reason==='MAX_TOKENS'?'太長被截斷':'中途格式錯誤'}），已保留前面完整的 ${Math.ceil(endU()/mlen())} 小節。想要完整版可把「長度」選短一點再試。`:`完成：${score.notes.length} 個音符、${Math.ceil(endU()/mlen())} 小節。不滿意可按 ↶ 復原。`;msg('Gemini 已完成「'+label+'」')}
+  try{const res=await gemini(parts,SCORE_SCHEMA);const s=fromAI(res);if(res.pickupBeats>0)s.pickup=Math.round(res.pickupBeats*beatU());const wasPlaying=!!play;stopPlay();pushUndo();score=s;if(after)after();sel.clear();syncForm();render();
+    aiBusy(false);$('aiStat').textContent=res._partial?`Gemini 的回覆不完整（${res._reason==='MAX_TOKENS'?'太長被截斷':'中途格式錯誤'}），已保留前面完整的 ${Math.ceil(endU()/mlen())} 小節。想要完整版可把「長度」選短一點再試。`:`完成：${score.notes.length} 個音符、${Math.ceil(endU()/mlen())} 小節。不滿意可按 ↶ 復原。`;if(wasPlaying)$('aiStat').textContent+='（已停止播放舊曲譜，可按播放聽新版）';msg('Gemini 已完成「'+label+'」')}
   catch(e){aiBusy(false);aiErr(e.message)}
 }
 /* ---------- 引導式選項（創作／改編） ---------- */
@@ -1746,7 +1747,7 @@ function fromMusicXML(txt){
 $('fXml').onclick=()=>{if(!score.notes.length){msg('曲譜是空的',1);return}download(fname('.musicxml'),new Blob([toMusicXML()],{type:'application/vnd.recordare.musicxml+xml'}));msg('已匯出 MusicXML：'+fname('.musicxml'))};
 $('xFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(/\.mxl$/i.test(f.name)){msg('不支援 .mxl 壓縮檔，請在 MuseScore 選「匯出 → MusicXML → 未壓縮 (.musicxml)」',1);return}
-  try{const s=fromMusicXML(await f.text());pushUndo();score=s;sel.clear();syncForm();render();msg(`已匯入「${score.title}」：${score.notes.length} 個音符`)}catch(err){msg('MusicXML 匯入失敗：'+err.message,1)}};
+  try{const s=fromMusicXML(await f.text());stopPlay();pushUndo();score=s;sel.clear();syncForm();render();msg(`已匯入「${score.title}」：${score.notes.length} 個音符`)}catch(err){msg('MusicXML 匯入失敗：'+err.message,1)}};
 
 /* ---------- 版面：設定齒輪、右側面板 ---------- */
 $('hGear').onclick=ev=>{ev.stopPropagation();const p=$('gearPop'),o=p.hidden;p.hidden=!o;$('hGear').classList.toggle('on',o);$('hGear').setAttribute('aria-expanded',o)};
@@ -1764,7 +1765,7 @@ const DEMO=`1=C 4/4 速度=96
 5 5 4 4 | 3 3 2 - | 5 5 4 4 | 3 3 2 - |
 1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |
 詞: 一閃一閃亮晶晶 滿天都是小星星 掛在天上放光明 好像許多小眼睛 一閃一閃亮晶晶 滿天都是小星星`;
-function loadDemo(){score=adopt(parseJianpu(DEMO));score.title='小星星';harmonize('block');sel.clear();syncForm();render()}
+function loadDemo(){stopPlay();score=adopt(parseJianpu(DEMO));score.title='小星星';harmonize('block');sel.clear();syncForm();render()}
 $('jText').value=DEMO;
 try{const k=localStorage.getItem(KSTORE);if(k){$('gkey').value=k;$('gRemember').checked=true}const m=localStorage.getItem(KSTORE+'.model');if(m)$('gmodel').value=m}catch(e){}
 connS();
