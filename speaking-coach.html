@@ -1,9 +1,13 @@
 <!DOCTYPE html>
+<!--
+    作者：法蘭斯 (台灣高雄)
+    網站：https://github.com/fustyles
+-->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>外語口說陪練</title>
+<title>法蘭斯外語口說陪練</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Inter:wght@400;600;700&family=Noto+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -48,7 +52,7 @@ textarea{resize:vertical}
 .hint a{color:var(--brand)}
 </style>
 <header>
-  <h1>外語口說陪練</h1>
+  <h1>法蘭斯外語口說陪練</h1>
   <p>設定場景與對象，用說的或打字和 AI 角色對話；每句都有雙語對照，回覆可朗讀、可重播。</p>
 </header>
 <main>
@@ -949,7 +953,7 @@ $('#importFile').onchange=async()=>{
 $('#exportBtn').onclick=()=>{
  const body=transcript();if(!body){status('目前沒有對話可匯出');return}
  const tl=LANGS.find(l=>l[0]===$('#target').value)[1],nl=LANGS.find(l=>l[0]===$('#native').value)[1];
- const head=`外語口說陪練｜對話紀錄\n場景：${$('#scene').value||'（未填）'}\n${$('#swap').checked?`我扮演：${$('#role').value||'（未填）'}\nAI 扮演：${aiLabel()}`:`對話對象：${$('#role').value||'（未填）'}`}\n語言：${tl}／${nl}\n==================================================\n\n`;
+ const head=`法蘭斯外語口說陪練｜對話紀錄\n場景：${$('#scene').value||'（未填）'}\n${$('#swap').checked?`我扮演：${$('#role').value||'（未填）'}\nAI 扮演：${aiLabel()}`:`對話對象：${$('#role').value||'（未填）'}`}\n語言：${tl}／${nl}\n==================================================\n\n`;
  const txt='\uFEFF'+(head+body+'\n').replace(/\n/g,'\r\n');
  const name=('對話紀錄_'+($('#role').value||'練習')).replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40)+'.txt';
  const url=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));

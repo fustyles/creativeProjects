@@ -1,9 +1,13 @@
 <!DOCTYPE html>
+<!--
+    作者：法蘭斯 (台灣高雄)
+    網站：https://github.com/fustyles
+-->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>琴譜工坊</title>
+<title>法蘭斯琴譜工坊</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Music&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -38,7 +42,7 @@ header.top{background:#101012;color:#fff;display:flex;align-items:center;gap:12p
 .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sep{width:1px;height:24px;background:#2c2c31;margin:0 4px}
 @media(max-width:1180px){.ib span{display:none}}
-@media(max-width:700px){header.top{gap:8px}.trans{order:3;width:100%;justify-content:center;margin:0}.acts{margin-left:auto}.sep{display:none}.ib{min-width:38px;padding:0 6px}.khint{display:none}}
+@media(max-width:700px){header.top{gap:8px}.trans{order:3;width:100%;justify-content:center;margin:0}.acts{margin-left:auto}.sep{display:none}.ib{min-width:34px;padding:0 4px}.brand{font-size:15px;gap:7px}.logo{width:26px;height:19px}.acts{gap:0}.khint{display:none}}
 .pop{position:absolute;right:10px;top:calc(100% + 6px);background:#fff;color:var(--ink);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:12px 16px 14px;width:310px;z-index:30}
 .pop[hidden]{display:none}
 .pop h5{margin:8px 0 6px;font-size:12px;color:var(--mute);font-weight:500}
@@ -65,7 +69,7 @@ header.top{background:#101012;color:#fff;display:flex;align-items:center;gap:12p
 .rb button.on small{color:#ffe2e6}
 </style>
 <header class="top">
-  <div class="brand"><i class="logo"></i>琴譜工坊</div>
+  <div class="brand"><i class="logo"></i>法蘭斯琴譜工坊</div>
   <div class="trans">
     <button id="play" title="播放／停止（空白鍵）"><svg viewBox="0 0 10 10"><path id="playIc" d="M1 0L9 5L1 10Z"/></svg><span id="playTx">播放</span></button>
     <select id="pPart" class="pill" title="播放哪一部分（P 切換）"><option value="both">雙手一起</option><option value="0">只播主旋律</option><option value="1">只播伴奏</option></select>
@@ -1079,7 +1083,7 @@ $('mFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   try{const s=importMidi(await f.arrayBuffer());s.title=f.name.replace(/\.(mid|midi)$/i,'');pushUndo();score=adopt(s);sel.clear();syncForm();render();msg(`已匯入「${s.title}」：${score.notes.length} 個音符`)}
   catch(err){msg('MIDI 匯入失敗：'+err.message,1)}};
 $('hSave').onclick=()=>$('fJson').click();
-$('fJson').onclick=()=>{download(fname('.json'),new Blob([JSON.stringify({app:'琴譜工坊',version:1,score},null,1)],{type:'application/json'}));msg('已儲存編輯檔：'+fname('.json')+'（含音符、歌詞、速度、拍號、調號，用「開啟編輯檔」可繼續編輯）')};
+$('fJson').onclick=()=>{download(fname('.json'),new Blob([JSON.stringify({app:'法蘭斯琴譜工坊',version:1,score},null,1)],{type:'application/json'}));msg('已儲存編輯檔：'+fname('.json')+'（含音符、歌詞、速度、拍號、調號，用「開啟編輯檔」可繼續編輯）')};
 $('jFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const j=JSON.parse(await f.text());pushUndo();score=adopt(j.score||j);sel.clear();syncForm();render();msg('已開啟：'+score.title)}catch(err){msg('無法開啟這個檔案：'+err.message,1)}};
 $('fPrint').onclick=()=>{sel.clear();render();setTimeout(()=>window.print(),50)};
@@ -1696,7 +1700,7 @@ function toMusicXML(){
     const vStop=r.v&&nx.v!==r.v,fin=m===N-1;
     if(r.e||vStop||fin)x+=`<barline location="right"><bar-style>${r.e||fin?'light-heavy':'regular'}</bar-style>${vStop?`<ending number="${r.v}" type="${r.v===1?'stop':'discontinue'}"/>`:''}${r.e?'<repeat direction="backward"/>':''}</barline>`;
     out.push(x+'</measure>')}
-  return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0"><work><work-title>${xe(score.title||'未命名')}</work-title></work><identification><encoding><software>琴譜工坊</software></encoding></identification><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">\n${out.join('\n')}\n</part></score-partwise>\n`;
+  return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0"><work><work-title>${xe(score.title||'未命名')}</work-title></work><identification><encoding><software>法蘭斯琴譜工坊</software></encoding></identification><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">\n${out.join('\n')}\n</part></score-partwise>\n`;
 }
 function fromMusicXML(txt){
   const doc=new DOMParser().parseFromString(txt,'application/xml');if(doc.querySelector('parsererror'))throw new Error('不是有效的 MusicXML 檔');
