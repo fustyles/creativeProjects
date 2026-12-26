@@ -37,12 +37,16 @@ header.top{background:#101012;color:#fff;display:flex;align-items:center;gap:12p
 .acts{display:flex;gap:2px;align-items:center}
 .ib{text-decoration:none;background:none;border:0;color:#cfcfd4;height:42px;min-width:42px;padding:0 10px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:14px;white-space:nowrap}
 .ib:hover{background:#1f1f23;color:#fff}
+.ur{display:flex;gap:0;padding:0 2px;border-left:1px solid #2a2a30;border-right:1px solid #2a2a30}.ur .ib{min-width:38px;padding:0 6px}
+@media(max-width:1440px){.acts .ib{padding:0 7px;gap:5px}header.top{gap:10px}}
+.ib:disabled{opacity:.3;cursor:default;background:none}
+@media(max-width:480px){.brand{font-size:0!important;gap:0!important}.acts .ib,.ur .ib{min-width:30px!important;padding:0 3px!important}}
 .ib.on{background:#26262b;color:#fff}
 .ib.on svg{stroke:#ff6b7d}
 .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sep{width:1px;height:24px;background:#2c2c31;margin:0 4px}
 @media(max-width:1180px){.ib span{display:none}}
-@media(max-width:700px){header.top{gap:8px}.trans{order:3;width:100%;justify-content:center;margin:0}.acts{margin-left:auto}.sep{display:none}header.top{padding:8px 10px}.ib{min-width:31px;padding:0 3px}.brand{font-size:14px;gap:6px}#hPanel{display:none}.logo{width:22px;height:17px}.acts{gap:0}.khint{display:none}}
+@media(max-width:700px){.ur{margin-left:auto;border:0;padding:0}.ur .ib{min-width:34px;padding:0 4px}.ur+.acts{margin-left:0}header.top{gap:8px}.trans{order:3;width:100%;justify-content:center;margin:0}.acts{margin-left:auto}.sep{display:none}header.top{padding:8px 10px}.ib{min-width:31px;padding:0 3px}.brand{font-size:14px;gap:6px}#hPanel{display:none}.logo{width:22px;height:17px}.acts{gap:0}.khint{display:none}}
 .pop{position:absolute;right:10px;top:calc(100% + 6px);background:#fff;color:var(--ink);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:12px 16px 14px;width:310px;z-index:30}
 .pop[hidden]{display:none}
 .pop h5{margin:8px 0 6px;font-size:12px;color:var(--mute);font-weight:500}
@@ -74,6 +78,10 @@ header.top{background:#101012;color:#fff;display:flex;align-items:center;gap:12p
     <button id="play" title="播放／停止（空白鍵）"><svg viewBox="0 0 10 10"><path id="playIc" d="M1 0L9 5L1 10Z"/></svg><span id="playTx">播放</span></button>
     <select id="pPart" class="pill" title="播放哪一部分（P 切換）"><option value="both">雙手一起</option><option value="0">只播主旋律</option><option value="1">只播伴奏</option></select>
     <label class="pill tempo" title="速度（每分鐘拍數）"><span class="mus">♩</span>=<input type="number" id="hTempo" min="20" max="300" value="96"></label>
+  </div>
+  <div class="ur" role="group" aria-label="復原與重做">
+    <button class="ib" id="bUndo" title="復原 Ctrl+Z" aria-label="復原" disabled><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="ib" id="bRedo" title="重做 Ctrl+Y" aria-label="重做" disabled><svg class="ic" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
   </div>
   <div class="acts">
     <label class="ib" for="jFile" title="開啟編輯檔 Ctrl+O"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span>開啟</span></label>
@@ -294,8 +302,6 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
       <button data-acc="n" title="還原"><span class="mus">♮</span><small>還原</small></button>
       <button id="bResp" title="異名同音：同一個音換寫法，例如 F♯ ↔ G♭（J）"><span class="tx">♯⇄♭</span><small>換寫法</small></button></div></div>
     <div class="rg"><button class="rt" type="button">編輯</button><div class="rb">
-      <button id="bUndo" title="復原 Ctrl+Z"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><small>復原</small></button>
-      <button id="bRedo" title="重做 Ctrl+Y"><svg class="ic" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg><small>重做</small></button>
       <button id="bDel" title="刪除 Delete"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><small>刪除</small></button>
       <button id="bTie" title="連結：把選取的相鄰同音連成一個長音（T）"><svg class="ic" viewBox="0 0 24 24"><path d="M3 14c4 5 14 5 18 0"/></svg><small>連結</small></button>
       <button id="bLyr" title="編輯所選音符的歌詞 (Enter)"><span class="tx" style="font-size:17px">詞</span><small>填詞</small></button>
@@ -953,7 +959,7 @@ function drawSystem(s,byM,N){
   return o;
 }
 function tie(o,x1,x2,y,dir){const xm=(x1+x2)/2,y0=y+dir*6,h=Math.min(10,4+(x2-x1)/12);o.push(`<path class="tie" d="M${x1} ${y0}Q${xm} ${y0+dir*h} ${x2} ${y0}Q${xm} ${y0+dir*(h-2.4)} ${x1} ${y0}Z"/>`)}
-function render(){
+function render(){if(typeof urSync==='function')try{urSync()}catch(e){}
   L=layout();const items=buildItems(),byM=[[],[]];
   items.forEach((arr,sf)=>arr.forEach(it=>(byM[sf][it.m]||(byM[sf][it.m]=[])).push(it)));
   const parts=L.sys.map(s=>drawSystem(s,byM,L.N));
@@ -2074,6 +2080,7 @@ document.querySelectorAll('#gAcc button').forEach(b=>b.onclick=()=>setAcc(b.data
 $('grid').onchange=()=>{st.grid=+$('grid').value};
 $('zoom').oninput=()=>{st.zoom=+$('zoom').value;render()};
 $('bUndo').onclick=undo;$('bRedo').onclick=redo;
+function urSync(){$('bUndo').disabled=!undoS.length;$('bRedo').disabled=!redoS.length;$('bUndo').title=undoS.length?'復原 Ctrl+Z（可復原 '+undoS.length+' 步）':'沒有可以復原的操作';$('bRedo').title=redoS.length?'重做 Ctrl+Y':'沒有可以重做的操作'}
 function delSel(){if(!sel.size)return;const dn=[...sel].map(byId).filter(Boolean);if(kin.on&&dn.length)kin.t=Math.min(...dn.map(n=>n.start));pushUndo();score.notes=score.notes.filter(n=>!sel.has(n.id));
   if(st.ripple){const gs={};dn.forEach(n=>(gs[n.staff+':'+n.start]||(gs[n.staff+':'+n.start]=[])).push(n));
     Object.values(gs).sort((a,b)=>b[0].start-a[0].start).forEach(g=>{const sf=g[0].staff,t=g[0].start;if(score.notes.some(n=>n.staff===sf&&n.start===t))return;const span=Math.max(...g.map(n=>n.dur));shiftAfter(sf,t+1,-span)})}
