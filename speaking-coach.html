@@ -39,7 +39,7 @@ aside summary::after{content:"▾";color:var(--mute)}
 details:not([open]) summary::after{content:"▸"}
 .fields{padding:0 16px 16px;display:grid;gap:12px}
 label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
-input[type=text],input[type=password],select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
 textarea{resize:vertical}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
@@ -90,7 +90,7 @@ textarea{resize:vertical}
 
    <div class="sec">語音</div>
    <label class="chk"><input type="checkbox" id="voiceOn" checked> 以語音朗讀回覆</label>
-   <label class="chk"><input type="checkbox" id="userVoice"> 回覆前先朗讀我那句的外語翻譯</label>
+   <label class="chk"><input type="checkbox" id="userVoice" checked> 回覆前先朗讀我那句的外語翻譯</label>
    <div class="row">
     <label>朗讀引擎<select id="engine"><option value="browser">瀏覽器內建</option><option value="gemini">Gemini 語音（較自然）</option></select></label>
     <label>播放次數<select id="repeat"><option>1</option><option>2</option><option>3</option></select></label>
@@ -102,6 +102,13 @@ textarea{resize:vertical}
    <div class="row" id="gVoiceWrap" hidden><label>對方的聲音<select id="gVoice"></select></label><label>我的聲音<select id="gVoiceMe"></select></label></div>
    <div class="row" id="gTry" hidden><button type="button" class="ghost" data-who="them">試聽對方</button><button type="button" class="ghost" data-who="me">試聽我的</button></div>
    <label>語速 <span id="rateVal">1.0×</span><input type="range" id="rate" min="0.6" max="1.3" step="0.1" value="1"></label>
+
+   <div class="sec">自動對話</div>
+   <div class="row">
+    <label>每句間隔（秒）<input type="number" id="autoGap" min="1" max="120" step="1" value="10"></label>
+    <label>次數上限<input type="number" id="autoMax" min="1" max="200" step="1" value="20"></label>
+   </div>
+   <p class="hint">按上方「自動對話」後，每當對方語音播完，等待設定的秒數，AI 會替你說下一句並送出，達到次數上限就自動停止。</p>
 
    <div class="sec">語音輸入</div>
    <div class="row">
@@ -136,6 +143,7 @@ textarea{resize:vertical}
 .lk{color:var(--accent);font-weight:700;align-self:flex-start;margin:0 1px}
 .phLegend{font-size:12px;color:var(--mute);margin:6px 0 0}.phLegend b{color:var(--accent)}
 .tl .wd.cur{background:color-mix(in srgb,var(--accent) 24%,transparent);border-radius:4px;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 24%,transparent)}
+#autoBtn.on{border-color:var(--accent);color:var(--accent);font-weight:600}
 .rawBtn{display:block;border:0;background:none;padding:2px 0;font-size:12px;color:var(--mute);text-align:start;cursor:pointer}.rawBtn:hover{color:var(--brand)}
 .gtag{font-size:12px;font-weight:700;color:var(--brand);margin-bottom:2px}
 .me .b{color:var(--brand);margin-top:4px}
@@ -201,6 +209,8 @@ textarea{resize:vertical}
   <span class="t" id="chatTitle">對話</span>
   <button class="ghost" id="opener">請對方先開口</button>
   <button class="ghost" id="helpBtn">幫我說下一句</button>
+  <button class="ghost" id="autoBtn">自動對話</button>
+  <button class="ghost" id="autoStop" hidden>停止自動</button>
   <details class="menu" id="ioMenu"><summary class="ghost">匯出／匯入</summary>
    <div class="pop">
     <button type="button" id="copyBtn">複製對話</button>
@@ -268,7 +278,7 @@ const pre=$('#presets');
 PRESETS.forEach(p=>{const b=document.createElement('button');b.type='button';b.textContent=p[0];b.onclick=()=>{$('#scene').value=p[1];$('#role').value=p[2];save()};pre.appendChild(b)});
 
 /* ---------- 設定儲存 ---------- */
-const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','bVoiceMe','gVoice','gVoiceMe','rate','pitchThem','pitchMe','micLang','sttMode','phonFmt','aiRole'];
+const FIELDS=['model','scene','role','target','native','level','engine','repeat','bVoice','bVoiceMe','gVoice','gVoiceMe','rate','pitchThem','pitchMe','micLang','sttMode','phonFmt','aiRole','autoGap','autoMax'];
 const CHECKS=['voiceOn','userVoice','autoSend','remember','swap'];
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function save(){const o={};FIELDS.forEach(f=>o[f]=$('#'+f).value);CHECKS.forEach(f=>o[f]=$('#'+f).checked);LS.set('sc_cfg',JSON.stringify(o));
@@ -405,9 +415,10 @@ async function gemini(model,body){
  return parts;
 }
 
+let lastSpeak=Promise.resolve();
 async function send({text,audio,opening,helped}){
- if(busy)return;
- if(!$('#key').value.trim()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return}
+ if(busy)return false;
+ if(!$('#key').value.trim()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return false}
  busy=true;$('#sendBtn').disabled=true;stopAudio();
  $('#empty')?.remove();
  const t={user:text||'',opening:!!opening,helped:!!helped};turns.push(t);syncOpener();
@@ -428,9 +439,12 @@ async function send({text,audio,opening,helped}){
   if($('#swap').checked&&o.partner_name)aiName=o.partner_name.trim();
   t.partner=aiLabel();t.replyT=o.reply_in_target;t.replyU=o.reply_in_user_language;t.data=o;
   renderTurn(t);status('');
-  if($('#voiceOn').checked){const q=[];if($('#userVoice').checked&&t.ui)q.push(t.ui);q.push(t.ri);speak(q)}
+  if($('#voiceOn').checked){const q=[];if($('#userVoice').checked&&t.ui)q.push(t.ui);q.push(t.ri);lastSpeak=speak(q)}else lastSpeak=Promise.resolve();
+  return true;
  }catch(e){
   history.pop();t.error=e.message;turns.splice(turns.indexOf(t),1);syncOpener();renderTurn(t);status('');
+  if(text&&!opening&&!$('#input').value&&!helped)$('#input').value=text;
+  return false;
   if(text&&!opening&&!$('#input').value)$('#input').value=text;
  }finally{busy=false;$('#sendBtn').disabled=false}
 }
@@ -832,9 +846,10 @@ function syncOpener(){$('#opener').textContent=turns.length?'請對方接著說'
 /* 幫我說下一句：由 AI 以使用者的身分想一句，用母語送出，再照常翻成外語 */
 const LSCHEMA={type:'OBJECT',properties:{line:{type:'STRING'}},required:['line']};
 let helping=false;
-$('#helpBtn').onclick=async()=>{
- if(busy||helping)return;
- if(!cleanKey()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return}
+$('#helpBtn').onclick=()=>helpSay();
+async function helpSay(){
+ if(busy||helping)return false;
+ if(!cleanKey()){status('請先填入 Gemini API Key');$('#setBox').open=true;$('#key').focus();return false}
  helping=true;$('#helpBtn').disabled=true;status('幫你想下一句…');
  const sw=$('#swap').checked,nt=langName($('#native').value);
  const role=sw?(aiLabel()):($('#role').value||'the other person');
@@ -848,11 +863,50 @@ Write the learner's next line, as ${sw?`"${$('#role').value||'the service staff'
   const out=await gemini($('#model').value||'gemini-3.5-flash-lite',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',responseSchema:LSCHEMA}});
   const o=JSON.parse(out.filter(p=>!p.thought&&p.text).map(p=>p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g,''));
   status('');helping=false;$('#helpBtn').disabled=false;
-  if(o.line&&o.line.trim())await send({text:o.line.trim(),helped:true});else status('沒有想到合適的句子，請再試一次');
- }catch(e){status('代說失敗：'+e.message)}
+  if(o.line&&o.line.trim())return await send({text:o.line.trim(),helped:true});
+  status('沒有想到合適的句子，請再試一次');return false;
+ }catch(e){status('代說失敗：'+e.message);return false}
  finally{helping=false;$('#helpBtn').disabled=false}
+}
+
+/* ---------- 自動對話：對方語音播完 → 等待 N 秒 → AI 代說下一句，直到上限 ---------- */
+const auto={on:false,paused:false,count:0,max:20,run:0};
+const numIn=(id,lo,hi,def)=>{const v=Math.round(+$(id).value);return Number.isFinite(v)&&v>=lo?Math.min(hi,v):def};
+function autoUI(){
+ const b=$('#autoBtn');b.classList.toggle('on',auto.on&&!auto.paused);
+ b.textContent=!auto.on?'自動對話':auto.paused?'繼續自動':'暫停自動';
+ $('#autoStop').hidden=!auto.on;
+}
+function autoStop(msg){auto.on=false;auto.paused=false;auto.run++;autoUI();if(msg)status(msg)}
+$('#autoStop').onclick=()=>autoStop(`已停止自動對話（完成 ${auto.count} 次）`);
+$('#autoBtn').onclick=()=>{
+ if(!auto.on){
+  if(!cleanKey()){status('請先填入 Gemini API Key');$('#setBox').open=true;return}
+  auto.on=true;auto.paused=false;auto.count=0;auto.max=numIn('#autoMax',1,200,20);const id=++auto.run;autoUI();autoLoop(id);
+ }else{auto.paused=!auto.paused;autoUI();status(auto.paused?`自動對話已暫停（${auto.count}/${auto.max}），按「繼續自動」接著進行`:'自動對話繼續…')}
 };
-$('#clearBtn').onclick=()=>{stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));turns=[];
+async function autoWait(id){while(auto.on&&auto.run===id&&(auto.paused||busy||helping||exporting||recording||prac))await sleep(300);return auto.on&&auto.run===id}
+async function autoLoop(id){
+ let first=true;
+ while(await autoWait(id)){
+  if(auto.count>=auto.max){autoStop(`已完成 ${auto.max} 次自動對話，自動停止。按「自動對話」可再繼續 ${auto.max} 次`);return}
+  if(!first||turns.length){
+   await lastSpeak;                                  // 等對方語音播完
+   const gap=numIn('#autoGap',1,120,10);
+   for(let s=gap;s>0;s--){
+    if(!await autoWait(id))return;
+    status(`自動對話 ${auto.count}/${auto.max}・${s} 秒後說下一句`);await sleep(1000);
+   }
+   if(!await autoWait(id))return;
+  }
+  first=false;
+  auto.count++;status(`自動對話 ${auto.count}/${auto.max}・AI 正在幫你想下一句…`);
+  const ok=await helpSay();
+  if(auto.run!==id)return;
+  if(!ok){auto.count--;auto.paused=true;autoUI();status('自動對話遇到錯誤，已暫停。修正後按「繼續自動」，或按「停止自動」');}
+ }
+}
+$('#clearBtn').onclick=()=>{if(auto.on)autoStop();stopAudio();history=[];turns.forEach(t=>[t.ui,t.ri].forEach(i=>{if(i?.audio)URL.revokeObjectURL(i.audio);if(i?.recUrl)URL.revokeObjectURL(i.recUrl)}));turns=[];
  aiName='';log.innerHTML='<div class="empty" id="empty"><b>對話已清除</b>換個場景，或直接開始新的對話。</div>';syncOpener()};
 function transcript(){
  return turns.filter(t=>t.replyT).map(t=>(t.opening?'':`我：${t.user}\n${t.userT}\n--------------------------------------------------\n`)+`${t.partner||aiLabel()}：${t.replyU}\n${t.replyT}`).join('\n\n');
