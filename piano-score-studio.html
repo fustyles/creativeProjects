@@ -539,10 +539,11 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
         <label>Gemini API 金鑰<input type="password" id="gkey" autocomplete="off" placeholder="AIza…"></label>
         <label class="ck"><input type="checkbox" id="gRemember"> 記住金鑰（只存在這個瀏覽器）</label>
         <div class="row">
-          <label>模型<input id="gmodel" list="gmodels" value="gemini-flash-latest"></label>
-          <button class="btn" id="gList" style="flex:0 0 auto">取得清單</button>
+          <label>模型<select id="gmodelSel"></select></label>
+          <button class="btn" id="gList" style="flex:0 0 auto" title="用你的金鑰向 Google 查詢目前可用的模型，加到選單最下方">更新清單</button>
         </div>
-        <datalist id="gmodels"><option value="gemini-flash-latest"><option value="gemini-pro-latest"><option value="gemini-flash-lite-latest"></datalist>
+        <label id="gmodelBox" hidden>自訂模型代碼<input id="gmodel" value="gemini-flash-latest" placeholder="例如 gemini-3.8-flash"></label>
+        <p class="note" id="gmodelNote"></p>
         <label>創意度 <span id="gTempV">0.8</span>（低＝穩定保守，高＝大膽多變）<input type="range" id="gTemp" min="0" max="1.5" step="0.1" value="0.8"></label>
         <p class="note">金鑰可在 Google AI Studio 申請。要求會直接從你的瀏覽器送到 Google，不經過其他伺服器。</p>
       </details>
@@ -573,7 +574,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
           <label class="ck"><input type="checkbox" id="aChunk" checked> 長曲分段寫，每段 8 小節（比較不會偷工減料）</label>
           <label class="ck"><input type="checkbox" id="aLocal"> 左手交給伴奏產生器（Gemini 只寫旋律與和聲）</label>
           <label id="aLocalL" style="display:none">伴奏型態<select id="aLocalSel"></select></label>
-          <p class="note">模型選 <b>gemini-pro-latest</b>（在上方「Gemini 連線設定」）通常寫得更豐富，但速度較慢、額度用得較多。</p>
+          <p class="note">模型選 <b>gemini-4-argon</b>（在上方「Gemini 連線設定」）通常寫得更豐富，但速度較慢、費用較高。</p>
         </details>
         <p class="note" id="aHint"></p>
         <h4>一鍵靈感</h4>
@@ -1581,6 +1582,7 @@ async function gemini(parts,schema){
     const j=await r.json().catch(()=>({}));
     if(!r.ok){const m=(j.error&&j.error.message)||('HTTP '+r.status);
       if(r.status===400&&(gc.responseSchema||gc.maxOutputTokens)){delete gc.responseSchema;gc.maxOutputTokens=null;delete gc.maxOutputTokens;continue}/* 舊模型不支援時退回一般模式 */
+      if(r.status===404||/not found|is not supported|deprecated|no longer available/i.test(m))throw new Error(`模型「${model}」已停用或你的金鑰無法使用。請到上方「Gemini 連線設定」換一個模型（建議選 gemini-flash-latest），或按「更新清單」查詢目前可用的模型。（${m}）`);
       throw new Error('Gemini 錯誤：'+m)}
     const c=j.candidates&&j.candidates[0];fin=(c&&c.finishReason)||'';
     const txt=((c&&c.content&&c.content.parts)||[]).filter(p=>p.text&&!p.thought).map(p=>p.text).join('');
@@ -2018,8 +2020,11 @@ ${seqs}
 $('gList').onclick=async()=>{const key=$('gkey').value.trim();if(!key){aiErr('請先輸入 API 金鑰');return}
   try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});const j=await r.json();
     if(!r.ok)throw new Error((j.error&&j.error.message)||'HTTP '+r.status);
-    const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/i.test(m.name)).map(m=>m.name.replace(/^models\//,''));
-    $('gmodels').innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join('');$('aiStat').classList.remove('err');$('aiStat').textContent=`找到 ${ms.length} 個可用模型，點「模型」欄位即可選擇。`}
+    const known=new Set(GMODELS.flatMap(g=>g[1].map(m=>m[0])));
+    const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>({id:m.name.replace(/^models\//,''),nm:m.displayName||''}))
+      .filter(m=>/^gemini-/.test(m.id)&&!GM_SKIP.test(m.id)&&!known.has(m.id));
+    gExtra=ms.map(m=>[m.id,m.nm||'Google 清單上的其他模型','Google 清單上的其他模型']);gmodelFill($('gmodel').value.trim());
+    $('aiStat').classList.remove('err');$('aiStat').textContent=ms.length?`另外找到 ${ms.length} 個可用模型，已加到「模型」選單最下方的「你的金鑰可用的其他模型」。`:'目前選單已包含你的金鑰可用的所有文字模型。'}
   catch(e){aiErr('取得模型清單失敗：'+e.message)}};
 function connS(){const k=$('gkey').value.trim();$('gConnS').textContent=k?'已設定金鑰 · '+($('gmodel').value.trim()||'gemini-flash-latest'):'尚未輸入金鑰';if(!k)$('gConn').open=true}
 $('gkey').addEventListener('input',connS);$('gmodel').addEventListener('input',connS);
@@ -2027,6 +2032,24 @@ $('gTemp').oninput=()=>$('gTempV').textContent=$('gTemp').value;
 $('gRemember').onchange=()=>{try{if($('gRemember').checked)localStorage.setItem(KSTORE,$('gkey').value.trim());else localStorage.removeItem(KSTORE)}catch(e){}};
 $('gkey').onchange=()=>{try{if($('gRemember').checked)localStorage.setItem(KSTORE,$('gkey').value.trim())}catch(e){}};
 $('gmodel').onchange=()=>{try{localStorage.setItem(KSTORE+'.model',$('gmodel').value.trim())}catch(e){}};
+/* 模型選單：依 Google AI Studio 模型頁（2027 年 1 月）整理，只列能輸出 JSON 文字的模型 */
+const GMODELS=[
+ ['自動跟上最新版（推薦）',[['gemini-flash-latest','自動跟上最新 Flash，推薦','Google 換新版時自動跟上，不怕舊版停用']]],
+ ['Gemini 4',[['gemini-4-argon','最豐富，較慢、費用較高','旗艦推理模型，寫得最豐富；速度較慢、費用較高']]],
+ ['Gemini 3 Flash',[['gemini-3.8-flash','較精準，Google 建議','目前最強的 Flash，Google 建議新專案使用'],['gemini-3.7-flash','快速、穩定','速度快、穩定'],['gemini-3.6-flash','上一代 Flash','上一代 Flash'],['gemini-3-flash-preview','預覽版','預覽版，可能隨時調整或停用']]],
+ ['Gemini 3 Pro',[['gemini-3.1-pro-preview','深度推理，預覽版','深度推理；預覽版，可能隨時調整或停用']]],
+ ['Gemini 3 Flash-Lite（最省）',[['gemini-3.5-flash-lite','快速、省費用','最快、最省額度，曲子較簡單'],['gemini-3.1-flash-lite','上一代，省費用','上一代 Flash-Lite']]]];
+const GM_SKIP=/tts|live|image|banana|omni|transcribe|translate|embedding|robotics|audio|computer|research|antigravity|lyria|aqa|learnlm|gemma/i;
+let gExtra=[];
+function gmodelFill(cur){const sel=$('gmodelSel');let h='',found=false;const opt=(id,nm)=>{if(id===cur)found=true;return`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(id)}（${esc(nm)}）</option>`};
+  for(const [g,ms] of GMODELS)h+=`<optgroup label="${esc(g)}">`+ms.map(m=>opt(m[0],m[1])).join('')+'</optgroup>';
+  if(gExtra.length)h+='<optgroup label="你的金鑰可用的其他模型">'+gExtra.map(m=>opt(m[0],m[1])).join('')+'</optgroup>';
+  h+=`<optgroup label="其他"><option value="__custom"${found?'':' selected'}>自訂模型代碼…</option></optgroup>`;
+  sel.innerHTML=h;gmodelUI()}
+function gmodelUI(){const v=$('gmodelSel').value,c=v==='__custom';$('gmodelBox').hidden=!c;if(!c)$('gmodel').value=v;
+  const m=[...GMODELS.flatMap(g=>g[1]),...gExtra].find(x=>x[0]===v);
+  $('gmodelNote').textContent=c?'輸入 Google AI Studio 模型頁上的模型代碼。':(m?m[2]+'。':'')}
+$('gmodelSel').onchange=()=>{gmodelUI();$('gmodel').dispatchEvent(new Event('change'));connS()};
 document.querySelectorAll('#aiSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#aiSeg button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.ai').forEach(x=>x.classList.toggle('on',x.id==='ai-'+b.dataset.ai))});
 
 /* ---------- 歌詞面板 ---------- */
@@ -2740,6 +2763,7 @@ function loadDemoX(k){stopPlay();const D=DEMOS[k];score=adopt({title:D.title,tem
 function loadDemo(){stopPlay();score=adopt(parseJianpu(DEMO));score.title='小星星';harmonize('block');sel.clear();syncForm();render()}
 $('jText').value=DEMO;
 try{const k=localStorage.getItem(KSTORE);if(k){$('gkey').value=k;$('gRemember').checked=true}const m=localStorage.getItem(KSTORE+'.model');if(m)$('gmodel').value=m}catch(e){}
+gmodelFill($('gmodel').value.trim()||'gemini-flash-latest');connS();
 connS();
 let saved=null;try{saved=JSON.parse(localStorage.getItem(STORE)||'null')}catch(e){}
 if(saved&&saved.notes){score=adopt(saved);syncForm();render()}else loadDemo();
