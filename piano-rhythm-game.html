@@ -101,13 +101,18 @@ body.playing .hint{display:block}body.playing .hint.off{display:none}
       <div class="seg" id="segVer"><button data-v="pc" class="on">⌨️ 電腦鍵盤版（12 鍵）</button><button data-v="midi">🎹 電子琴版（MIDI，真實音域）</button></div>
       <div class="seg" id="segMode"><button data-m="challenge" class="on" title="有生命值，成績會記錄">挑戰</button><button data-m="practice" title="不會失敗，可以放慢">練習</button><button data-m="wait" title="音符會停在判定線等你按">等待</button><button data-m="demo" title="自動彈奏給你看">示範</button></div>
     </div>
+    <div class="top" style="margin:10px 0 0">
+      <b style="font-size:14px">曲速</b>
+      <div class="seg" id="segRate"><button data-r="50">50%</button><button data-r="60">60%</button><button data-r="70">70%</button><button data-r="80">80%</button><button data-r="90">90%</button><button data-r="100">100%</button><button data-r="110">110%</button><button data-r="120">120%</button></div>
+      <span class="note" style="margin:0">放慢可以先熟悉曲子；低於 100% 時不列入最佳紀錄。</span>
+    </div>
     <p class="note" id="verNote"></p>
     <div id="kbdHelp"></div>
   </div>
   <details class="panel" id="setBox"><summary style="cursor:pointer;font-weight:700">⚙️ 設定</summary>
     <div class="grid" style="margin-top:12px">
       <label><b>落下速度 <span id="vSpd">5</span></b><input type="range" id="sSpd" min="1" max="10" step="1" value="5"></label>
-      <label><b>曲速 <span id="vRate">100%</span></b><input type="range" id="sRate" min="50" max="150" step="5" value="100"></label>
+      <label><b>曲速 <span id="vRate">100%</span></b><input type="range" id="sRate" min="30" max="150" step="5" value="100"></label>
       <label><b>伴奏音量 <span id="vAcc">70%</span></b><input type="range" id="sAcc" min="0" max="100" step="5" value="70"></label>
       <label><b>琴鍵音量 <span id="vKey">90%</span></b><input type="range" id="sKey" min="0" max="100" step="5" value="90"></label>
       <label><b>音符上的字</b><select id="sLbl"><option value="key">電腦鍵盤字母</option><option value="solf" selected>唱名（Do Re Mi）</option><option value="name">音名（C D E）</option><option value="none">不顯示</option></select></label>
@@ -145,6 +150,7 @@ body.playing .hint{display:block}body.playing .hint.off{display:none}
 <!-- 暫停 -->
 <div class="ov" id="ovPause"><div class="res" style="text-align:center">
   <h2>暫停</h2><p class="sub" id="pInfo"></p>
+  <div class="top" style="justify-content:center;margin:10px 0"><span>曲速</span><button class="btn sm" id="pSlow">－10%</button><b id="pRate" style="min-width:56px">100%</b><button class="btn sm" id="pFast">＋10%</button><button class="btn sm" id="pApply" hidden>用這個速度重來</button></div>
   <div class="btns" style="justify-content:center"><button class="btn pr" id="pGo">繼續（空白鍵）</button><button class="btn" id="pRe">重來（R）</button><button class="btn" id="pMenu">回選曲（Q）</button></div>
 </div></div>
 
@@ -504,14 +510,14 @@ function drawIdle(){cx.clearRect(0,0,W,H);cx.fillStyle='#0c0d12';cx.fillRect(0,0
 function stats(){const N=G.notes.length,acc=N?Math.max(0,G.accSum)/N*100:0;const md=G.diffs.length?G.diffs.reduce((a,b)=>a+b,0)/G.diffs.length*1000:0;
   const rank=acc>=97?'S':acc>=92?'A':acc>=85?'B':acc>=75?'C':'D',fc=G.cnt.miss===0;const stars=acc>=95?3:acc>=85?2:1;return{N,acc,md,rank,fc,stars}}
 function finish(){if(G.over)return;G.over=true;stopAll();const st=stats();let nr=false;
-  if(G.mode==='challenge'){const k=recKey(G.song,G.ver),r=REC[k]||{plays:0};r.plays++;const had=!!r.score;if(!had||G.score>r.score){nr=had;Object.assign(r,{score:G.score,acc:+st.acc.toFixed(1),stars:Math.max(st.stars,r.stars||0),rank:st.rank,combo:G.maxCombo,fc:st.fc||r.fc})}else{r.stars=Math.max(st.stars,r.stars||0);r.fc=r.fc||st.fc}REC[k]=r;saveRec()}
+  if(G.mode==='challenge'&&G.rate>=1){const k=recKey(G.song,G.ver),r=REC[k]||{plays:0};r.plays++;const had=!!r.score;if(!had||G.score>r.score){nr=had;Object.assign(r,{score:G.score,acc:+st.acc.toFixed(1),stars:Math.max(st.stars,r.stars||0),rank:st.rank,combo:G.maxCombo,fc:st.fc||r.fc})}else{r.stars=Math.max(st.stars,r.stars||0);r.fc=r.fc||st.fc}REC[k]=r;saveRec()}
   showRes(st,false,nr)}
 function fail(){if(G.over)return;G.over=true;stopAll();const st=stats();if(G.mode==='challenge'){const k=recKey(G.song,G.ver),r=REC[k]||{plays:0};r.plays++;REC[k]=r;saveRec()}showRes(st,true,false)}
 function stopAll(){Object.values(G.voices).forEach(v=>v.stop(AC.currentTime));G.voices={};G.held={};
   /* 把已排程的伴奏靜音 */const old=accBus;old.gain.setTargetAtTime(0,AC.currentTime,.05);accBus=AC.createGain();accBus.connect(master);setVol();setTimeout(()=>{try{old.disconnect()}catch(e){}},1500)}
 function showRes(st,failed,nr){document.body.classList.remove('playing');const s=G.song,c=G.cnt,timing=Math.abs(st.md)<12?'很準，沒有明顯偏早或偏晚':st.md<0?`平均早了 ${Math.round(-st.md)} ms，可以再放鬆一點`:`平均晚了 ${Math.round(st.md)} ms，可以提早一點按`;
   const starH=n=>'<span class="stars">'+'★'.repeat(n)+'<span class="off">'+'★'.repeat(3-n)+'</span></span>';
-  const rec=REC[recKey(s,G.ver)];const practiceNote=G.mode!=='challenge'?'<p class="sub">（'+{practice:'練習',wait:'等待',demo:'示範'}[G.mode]+'模式不記錄成績）</p>':'';
+  const rec=REC[recKey(s,G.ver)];const practiceNote=G.mode!=='challenge'?'<p class="sub">（'+{practice:'練習',wait:'等待',demo:'示範'}[G.mode]+'模式不記錄成績）</p>':G.rate<1?'<p class="sub">（曲速低於 100%，這次不列入最佳紀錄）</p>':'';
   $('resBox').innerHTML=`<h2>${failed?'挑戰失敗':'完成！'} ${esc(s.t)}${nr&&!failed&&G.mode==='challenge'?'<span class="newrec">新紀錄</span>':''}</h2>
   <div class="sub">${LVN[s.lv]||''} · ${G.ver==='pc'?'電腦鍵盤版':'電子琴版'}${G.rate!==1?' · 曲速 '+Math.round(G.rate*100)+'%':''}</div>${practiceNote}
   <div class="row"><div class="rank" style="color:${failed?'#fc6b6b':{S:'#f6e05e',A:'#68d391',B:'#63b3ed',C:'#f6ad55',D:'#fc6b6b'}[st.rank]}">${failed?'✕':st.rank}</div>
@@ -520,12 +526,13 @@ function showRes(st,failed,nr){document.body.classList.remove('playing');const s
   <tr><td>錯音</td><td>${G.wrong}</td></tr>${G.holdN?`<tr><td>長音按滿</td><td>${G.holdOk} / ${G.holdN}</td></tr>`:''}<tr><td>節奏</td><td style="font-weight:400">${timing}</td></tr></table>
   ${failed?'<p class="sub">生命值用完了。可以改用「練習」模式或把曲速調慢再試。</p>':''}
   ${rec&&rec.score?`<p class="sub">最佳成績：${rec.score.toLocaleString()}（${rec.acc}%）· 已玩 ${rec.plays} 次</p>`:''}
-  <div class="btns"><button class="btn pr" id="rAgain">再玩一次（R）</button>${failed?'<button class="btn" id="rPrac">改用練習模式</button>':''}<button class="btn" id="rNext">下一首</button><button class="btn" id="rMenu">回選曲（Esc）</button></div>`;
-  $('ovRes').classList.add('on');$('rAgain').onclick=()=>again();$('rMenu').onclick=toMenu;$('rNext').onclick=nextSong;if($('rPrac'))$('rPrac').onclick=()=>again('practice')}
+  <div class="btns"><button class="btn pr" id="rAgain">再玩一次（R）</button>${failed?'<button class="btn" id="rPrac">改用練習模式</button>':''}${G.rate>.3?`<button class="btn" id="rSlow">放慢到 ${Math.max(30,Math.round(G.rate*100)-10)}% 再玩</button>`:''}${G.rate<1.5?`<button class="btn" id="rFast">加快到 ${Math.min(150,Math.round(G.rate*100)+10)}% 再玩</button>`:''}<button class="btn" id="rNext">下一首</button><button class="btn" id="rMenu">回選曲（Esc）</button></div>`;
+  $('ovRes').classList.add('on');$('rAgain').onclick=()=>again();$('rMenu').onclick=toMenu;$('rNext').onclick=nextSong;if($('rPrac'))$('rPrac').onclick=()=>again('practice');
+  const setR=v=>{S.rate=clamp(v,30,150);saveSet();syncSet();again()};if($('rSlow'))$('rSlow').onclick=()=>setR(Math.round(G.rate*100)-10);if($('rFast'))$('rFast').onclick=()=>setR(Math.round(G.rate*100)+10)}
 function again(mode){const s=G.song;startSong(s,{mode:mode||G.mode})}
 function nextSong(){const i=BUILT.findIndex(s=>s.id===G.song.id);const n=i>=0&&i<BUILT.length-1?BUILT[i+1]:BUILT[0];startSong(n,{mode:G.mode})}
 function toMenu(){if(G&&!G.over){G.over=true;stopAll()}G=null;document.body.classList.remove('playing');['ovRes','ovPause'].forEach(id=>$(id).classList.remove('on'));$('ovMenu').classList.add('on');renderMenu();drawIdle()}
-function pause(){if(!G||G.over||G.paused)return;G.paused=true;Object.keys(G.held).forEach(l=>release(+l));if(G.mode!=='wait')AC.suspend();$('pInfo').textContent=G.song.t+' · 分數 '+G.score.toLocaleString();$('ovPause').classList.add('on')}
+function pause(){if(!G||G.over||G.paused)return;G.paused=true;Object.keys(G.held).forEach(l=>release(+l));if(G.mode!=='wait')AC.suspend();$('pInfo').textContent=G.song.t+' · 分數 '+G.score.toLocaleString();pRateShow();$('ovPause').classList.add('on')}
 function resume(){if(!G||!G.paused)return;$('ovPause').classList.remove('on');if(G.mode!=='wait')AC.resume();G.paused=false;G.lastT=performance.now()}
 
 /* ---------- 輸入：鍵盤、滑鼠觸控、MIDI ---------- */
@@ -559,7 +566,7 @@ function calEnd(){if(!CAL)return;const a=CAL.taps.slice().sort((x,y)=>x-y);CAL=n
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2600)}
 function syncSet(){$('sSpd').value=S.spd;$('vSpd').textContent=S.spd;$('sRate').value=S.rate;$('vRate').textContent=S.rate+'%';$('sAcc').value=S.acc;$('vAcc').textContent=S.acc+'%';$('sKey').value=S.key;$('vKey').textContent=S.key+'%';
   $('sLbl').value=S.lbl;$('sOff').value=S.off;$('vOff').textContent=S.off+' ms';$('sGuide').checked=S.guide;$('sBeat').checked=S.beat;$('sEffect').checked=S.effect;
-  document.querySelectorAll('#segVer button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.ver));document.querySelectorAll('#segMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+  document.querySelectorAll('#segVer button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.ver));document.querySelectorAll('#segRate button').forEach(b=>b.classList.toggle('on',+b.dataset.r===S.rate));document.querySelectorAll('#segMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
   $('verNote').innerHTML=S.ver==='pc'?'一個八度 12 個鍵，所有曲子的音都落在同名音的鍵上，聲音仍是原本的音高。Lv4 以上會出現兩個音同時按的雙音。':'依曲子的真實音域排出 2～3 個八度的琴鍵，要按到正確的八度才算對。Lv3 以上左手要彈低音（橘色音符）。沒有電子琴時，也可以用滑鼠或手指點琴鍵，或用電腦鍵盤（自動找最近的八度）。';
   $('kbdHelp').innerHTML=S.ver==='pc'?'<div class="kbd">'+[['S',2],['D',4],['G',8],['H',10],['J',12]].map(([k,c])=>`<span class="k" style="grid-column:${c}/span 2;grid-row:1">${k}</span>`).join('')+['Z','X','C','V','B','N','M'].map((k,i)=>`<span class="w" style="grid-column:${1+i*2}/span 2;grid-row:2">${k}</span>`).join('')+'</div><p class="note">上排 S D · G H J＝黑鍵（#Do #Re · #Fa #Sol #La），下排 Z X C V B N M＝白鍵（Do Re Mi Fa Sol La Si）。</p>':''}
 function renderMenu(){syncSet();const L=$('songList');let h='';
@@ -576,6 +583,11 @@ function renderMenu(){syncSet();const L=$('songList');let h='';
   if(!$('rSeed').value)$('rSeed').value=1+Math.floor(Math.random()*99999);inboxCheck()}
 document.querySelectorAll('#segVer button').forEach(b=>b.onclick=()=>{S.ver=b.dataset.v;saveSet();renderMenu()});
 document.querySelectorAll('#segMode button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;saveSet();syncSet()});
+document.querySelectorAll('#segRate button').forEach(b=>b.onclick=()=>{S.rate=+b.dataset.r;saveSet();syncSet()});
+/* 暫停時調曲速 */
+function pRateShow(){$('pRate').textContent=S.rate+'%';$('pApply').hidden=!G||Math.round(G.rate*100)===S.rate}
+$('pSlow').onclick=()=>{S.rate=clamp(S.rate-10,30,150);saveSet();syncSet();pRateShow()};$('pFast').onclick=()=>{S.rate=clamp(S.rate+10,30,150);saveSet();syncSet();pRateShow()};
+$('pApply').onclick=()=>again();
 [['sSpd','spd'],['sRate','rate'],['sAcc','acc'],['sKey','key'],['sOff','off']].forEach(([id,k])=>$(id).oninput=()=>{S[k]=+$(id).value;saveSet();syncSet();setVol()});
 $('sLbl').onchange=()=>{S.lbl=$('sLbl').value;saveSet()};[['sGuide','guide'],['sBeat','beat'],['sEffect','effect']].forEach(([id,k])=>$(id).onchange=()=>{S[k]=$(id).checked;saveSet()});
 $('rGo').onclick=()=>{const seed=clamp(Math.round(+$('rSeed').value||1),1,999999);$('rSeed').value=seed;const s=genSong(+$('rLv').value,seed);startSong(s)};
