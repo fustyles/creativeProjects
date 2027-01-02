@@ -365,7 +365,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <div id="libList"></div><p class="note" id="libInfo"></p>
       <h3>新曲譜與範例</h3>
       <button class="btn" id="fNew">新曲譜</button>
-      <div class="row"><label>內建範例<select id="fDemoSel"><option value="star">小星星・民謠吉他（只彈和弦伴奏，旋律用唱的）</option><option value="starc">小星星・古典吉他（吉他彈出主旋律）</option><option value="canon">卡農・指彈（吉他彈出主旋律）</option><option value="strum">刷法與技巧示範</option></select></label><button class="btn" id="fDemo" style="flex:0 0 auto">載入範例</button></div>
+      <div class="row"><label>內建範例<select id="fDemoSel"><option value="star">小星星・民謠吉他（只彈和弦伴奏，旋律用唱的）</option><option value="starc">小星星・古典吉他（吉他彈出主旋律）</option><option value="canon">卡農・華麗獨奏完整版（泛音、輪指、打板）</option><option value="strum">刷法與技巧示範</option></select></label><button class="btn" id="fDemo" style="flex:0 0 auto">載入範例</button></div>
       <h3>儲存與列印</h3>
       <button class="btn ac" id="fJson">儲存編輯檔 (.json)</button><label class="btn" for="jFile">開啟編輯檔…</label>
       <input type="file" id="jFile" accept=".json,application/json" hidden>
@@ -1249,6 +1249,50 @@ function tuHear(m){if(m==null){return}tun.f=tun.f!=null&&Math.abs(tun.f-m)<1?tun
 $('tuGo').onclick=async()=>{if(tun.on){micOff();return}prStop();stopPlay();metroStop();try{await micOn(tuHear);tun.on=true;tun.f=null;$('tuGo').textContent='停止調音';$('tuBox').classList.add('on');$('tuN').textContent='撥一條弦';$('tuC').textContent=''}catch(e){msg(e.message,1)}};
 function tuBtns(){const k=score.tune;if($('tuS').dataset.k===k)return;$('tuS').dataset.k=k;$('tuS').innerHTML=TUN[k][1].map((o,i)=>`<button data-i="${i}">${i+1} 弦 ${nmOf(o)}</button>`).reverse().join('')}
 $('tuS').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;stopPlay();audio();const i=+b.dataset.i,t=AC.currentTime+.05;live(i+1,gtr(AC,bus.in,{m:TUN[score.tune][1][i],s:i+1},t,3,.9),t)};
+/* ---------- 卡農・指彈獨奏（完整版）：同一組低音進行，十三個段落逐步加入技巧 ---------- */
+function canonFull(){const CH='C G Am Em F C F G'.split(' '),OP=[64,59,55,50,45,40];
+  Object.assign(score,{title:'卡農',credit:'帕海貝爾 D 大調卡農　古典／指彈吉他獨奏改編',tempo:76,key:0,capo:2,measures:53,chords:[],sec:[],notes:[],mel:[],lyr:[],sm:[],reps:{},pats:[]});
+  const bass=[[5,3],[6,3],[5,0],[6,0],[6,1],[5,3],[6,1],[6,3]],alt=[[4,2],[5,2],[4,2],[5,2],[4,3],[4,2],[4,3],[4,0]],TH=[64,62,60,59,57,55,57,59];
+  const sh=CH.map(c=>voicings(c)[0]),at=m=>{if(m>=64)return[1,m-64];for(let s=2;s<=6;s++)if(m>=OP[s-1])return[s,m-OP[s-1]]};
+  const P=(t,[s,f],d,o)=>{const e=score.notes.find(n=>n.t===t&&n.s===s);if(e)return e;const n={id:nid(),t,d,s,f,...o};score.notes.push(n);return n};
+  /* 同弦、緊接著的音做槌弦或勾弦 */
+  const leg=(a,b)=>{if(a&&b&&a.s===b.s&&a.f!==b.f&&Math.abs(a.f-b.f)<=3)a.lk='h'};
+  const sm=(t,v)=>score.sm.push({t,v}),T0=(k,i)=>k*64+i*8;
+  const sec=(k,x,names,shapes)=>{score.sec.push({t:k*64,x});(names||CH).forEach((c,i)=>score.chords.push({t:T0(k,i),x:c,...(shapes&&shapes[i]?{sh:shapes[i]}:{})}))};
+  /* 某和弦裡，旋律弦以外、音高較低的內聲 */
+  const inner=(i,m,ms,bs)=>[4,3,2].filter(s=>s!==ms&&s!==bs&&sh[i][s-1]>=0&&OP[s-1]+sh[i][s-1]<m).map(s=>[s,sh[i][s-1]]);
+  let k=0;
+  /* 1 前奏：自然泛音 */
+  sec(k,'前奏・泛音');[[[3,12],[1,12]],[[4,12],[2,12]],[[5,12],[1,12]],[[6,12],[2,12]],[[5,12],[4,7]],[[6,12],[3,12]],[[5,12],[4,7]],[[4,12],[3,12]]].forEach((a,i)=>a.forEach((n,j)=>P(T0(k,i)+j*4,n,4,{hm:1})));k++;
+  /* 2 主題：旋律＋低音＋分解 */
+  sec(k,'主題');TH.forEach((m,i)=>{const t=T0(k,i),q=at(m),a=inner(i,m,q[0],bass[i][0]);P(t,q,8);P(t,bass[i],8);if(a.length)[a[0],a[1]||a[0],a[0]].forEach((n,j)=>P(t+2+j*2,n,2))});k++;
+  /* 3 三度和聲：滑弦串接 */
+  sec(k,'三度和聲');[[[1,0],[2,1]],[[2,3],[3,4]],[[2,1],[3,2]],[[2,0],[3,0]],[[3,2],[4,3]],[[3,0],[4,2]],[[3,2],[4,3]],[[2,0],[3,0]]].forEach(([a,b],i)=>{const t=T0(k,i);P(t,bass[i],4);P(t,a,2);P(t,b,2);P(t+2,b,1);P(t+3,a,1);P(t+4,alt[i][0]===b[0]?bass[i]:alt[i],4);P(t+4,a,2);if(alt[i][0]!==b[0])P(t+4,b,2);P(t+6,b,1);P(t+7,a,1)});k++;
+  /* 4 低音下行，與旋律成十度 */
+  sec(k,'十度低音線',['C','G/B','Am','Em/G','F','C/E','F','G']);{const B=[[5,3],[5,2],[5,0],[6,3],[6,1],[6,0],[6,1],[6,3]],M=[[2,5],[2,3],[2,1],[2,0],[3,2],[3,0],[3,2],[2,0]];M.forEach((m,i)=>{const t=T0(k,i),nx=M[i+1],pd=m[0]===2?[3,0]:[2,1];P(t,B[i],8);P(t,m,2);P(t+2,pd,1);P(t+3,m,1);P(t+4,[1,0],2);P(t+6,pd,1);const l=P(t+7,m,1);if(nx&&nx[0]===m[0]&&nx[1]!==m[1]&&nx[1]>0&&m[1]>0)l.lk='s'})}k++;
+  /* 5 歌唱旋律 */
+  sec(k,'變奏一・歌唱');[60,64,67,65,64,60,64,62,60,57,60,67,65,69,67,65].forEach((m,j)=>{const i=j>>1,t=T0(k,0)+j*4,q=at(m),b=i===6?[4,3]:bass[i];P(t,q,4,j%4===0&&q[1]?{vb:1}:{});if(j%2===0)P(t,b,8);const a=inner(i,m,q[0],b[0]);if(a.length)P(t+2,a[j%a.length],2)});k++;
+  /* 6 八分音符跑動 */
+  sec(k,'變奏二・跑動');{const V=[60,64,67,64,62,59,62,67,64,60,57,60,59,55,59,64,60,57,60,65,64,60,64,67,69,65,60,65,67,65,62,59];let pv=null;V.forEach((m,j)=>{const i=j>>2,t=T0(k,0)+j*2,n=P(t,at(m),2);leg(pv,n);pv=n;if(j%4===0)P(t,i===6?[4,3]:bass[i],4);if(j%4===2&&alt[i][0]!==n.s&&i!==6)P(t,alt[i],4)})}k++;
+  /* 7、8 經典十六分音符旋律 */
+  const R=[2,1,1,2,1,1,1,1,1,1,1,1,1,1],run=(bars)=>{let pv=null;bars.forEach((v,b)=>{let t=k*64+b*16;v.forEach((m,j)=>{const n=P(t,at(m),R[j]);if(R[j]===1&&t%2===1)leg(pv,n);pv=n;t+=R[j]});for(const h of[0,1]){const i=b*2+h,tt=k*64+b*16+h*8;P(tt,i===6||i===4?[6,1]:bass[i],4);if(!score.notes.some(n=>n.t===tt+4&&n.s>=alt[i][0]-1))P(tt+4,alt[i],4)}})};
+  sec(k,'變奏三・經典快板');run([[67,64,65,67,64,65,67,55,57,59,60,62,64,65],[64,60,62,64,52,53,55,57,55,53,55,60,59,60],[57,60,59,57,55,53,55,53,52,53,55,57,59,60],[57,60,59,60,59,60,59,57,59,60,62,64,65,67]]);k++;
+  sec(k,'變奏四・快板再起');run([[64,60,62,64,62,60,62,59,60,62,64,62,60,59],[60,57,59,60,52,53,55,57,55,53,55,60,59,60],[57,60,59,57,55,53,55,53,52,53,55,57,59,60],[57,60,59,60,59,60,59,57,59,60,62,60,62,59]]);k++;
+  /* 9 三連音琶音：封閉和弦一路往高把位 */
+  {const S=[[3,5,5,5,3,-1],[3,3,4,5,5,3],[5,5,5,7,7,5],[7,8,9,9,7,-1],[8,10,10,10,8,-1],[8,8,9,10,10,8],[8,10,10,10,8,-1],[10,12,12,12,10,-1]];sec(k,'變奏五・攀升琶音',null,S);S.forEach((h,i)=>{const t=T0(k,i),b=h[5]>=0?6:5;[b,3,2,1,2,3].forEach((s,j)=>P(r3(t+j*4/3),[s,h[s-1]],4/3,{rh:'pimami'[j],...(j===3?{ac:1}:{})}))})}k++;
+  /* 10 輪指 */
+  {const M=[12,10,8,7,5,3,5,7],B=[[[4,10],[3,9]],[[5,10],[4,9]],[[5,0],[4,7]],[[6,0],[5,7]],[[4,3],[3,5]],[[5,3],[3,5]],[[4,3],[3,5]],[[4,5],[3,7]]];sec(k,'變奏六・輪指',null,M.map((f,i)=>{const h=[f,-1,-1,-1,-1,-1];B[i].forEach(([s,q])=>h[s-1]=q);return h}));M.forEach((f,i)=>{const t=T0(k,i);B[i].forEach((b,j)=>{P(t+j*4,b,4,{rh:'p'});[1,2,3].forEach(q=>P(t+j*4+q,[1,f],1,{rh:'ami'[q-1]}))})})}k++;
+  /* 11 打板律動 */
+  sec(k,'變奏七・打板律動');{const M=[64,67,64,64,65,67,69,67],N=[67,65,62,67,69,64,65,62];M.forEach((m,i)=>{const t=T0(k,i),b=i===4||i===6?[4,3]:bass[i],sl=[b[0]===5?6:5,0],a=[sh[i][2]>=0?[3,sh[i][2]]:[3,0],[2,sh[i][1]]];P(t,b,3);P(t,at(m),2);P(t+2,a[0],1);P(t+3,at(m),1,{ac:1});P(t+4,sl,1,{x:'p'});a.forEach(n=>P(t+5,n,1));P(t+6,at(N[i]),1);P(t+7,a[0],1)})}k++;
+  /* 12 高潮：刷奏，最後接下行音階 */
+  sec(k,'高潮・刷奏');CH.forEach((c,i)=>{const t=T0(k,i),h=c==='F'?[1,1,2,3,3,1]:sh[i],full=(u,d,v,x)=>{h.forEach((f,j)=>{if(f>=0&&!(v==='u'&&j>3))P(u,[j+1,f],d,x?{x:'m'}:{})});sm(u,v)};full(t,2,'d');if(i===0||i===4)score.notes.filter(n=>n.t===t&&n.s===1).forEach(n=>n.ac=1);
+    if(i<7){full(t+2,1,'d');full(t+3,1,'u');full(t+4,2,'d',1);full(t+6,1,'d');full(t+7,1,'u')}
+    else{let pv=null;[74,72,71,69,67,65].forEach((m,j)=>{const n=P(t+2+j,[1,m-64],1);if(j%2)leg(pv,n);pv=n})}});k++;
+  /* 13 尾奏 */
+  sec(k,'尾奏');TH.forEach((m,i)=>{const t=T0(k,i),q=at(m),a=inner(i,m,q[0],bass[i][0]);P(t,bass[i],8);P(t,q,8);a.forEach(n=>P(t,n,8));sm(t,'r');if(i<7){P(t+4,q,2);if(a.length)P(t+6,a[0],2)}});k++;
+  {const t=k*64;score.chords.push({t,x:'C'});[[5,3],[4,2],[3,0],[2,1],[1,0]].forEach(n=>P(t,n,8));sm(t,'r');P(t+8,[3,12],4,{hm:1});P(t+12,[1,12],4,{hm:1})}
+  /* 槌勾弦只留在真的相鄰的同弦音 */
+  for(const n of score.notes)if(n.lk){const b=nextOn(n);if(!b||b.f===n.f||b.x||b.t-n.t>2)delete n.lk}}
 /* ================= Gemini ================= */
 const KSTORE='pianoScoreStudio.gkey';/* 和鋼琴版共用金鑰 */
 let aiCtl=null,aiTimer=null;
@@ -1866,9 +1910,7 @@ function demo(k){score=blank();
     for(const o of[4,6]){bar(o,[g,g,f,f],[C,F],[[4,i0,4],[12,i2,4]]);bar(o+1,[e,e,d,null],[C,G],[[4,i0,4],[12,i0,4]])}
     bar(8,[c,c,g,g],[C,E],[2,6,10,14].map(t=>[t,i0]));bar(9,[a,a,g,null],[F,C],[[2,i2],[6,i2],[10,i0],[12,E],[14,i0]]);bar(10,[f,f,e,e],[F,C],[[2,i2],[6,i2],[10,i0],[14,i0]]);bar(11,[d,d,null,null],[G],[[2,i0],[6,i0]]);
     [C,E,i0,c].forEach(n=>{P(184,n,8);delete score.notes[score.notes.length-1].rh});score.sm=[{t:184,v:'r'}]}
-  else if(k==='canon'){const C='C G Am Em F C F G'.split(' ');Object.assign(score,{title:'卡農',credit:'帕海貝爾　C 調指彈簡化版',tempo:76,measures:13,chords:prog('C G Am Em F C F G C G Am Em F C F G C G Am Em F C F G C',8)});const M=[[[0,1,0]],[[0,2,3]],[[0,2,1]],[[0,2,0]],[[0,3,2]],[[0,3,0]],[[0,3,2]],[[0,2,0]]],V=[[[0,1,0],[4,1,3]],[[0,1,3],[2,1,1],[4,1,0],[6,2,3]],[[0,2,1],[4,1,0]],[[0,1,0],[2,2,3],[4,2,1],[6,2,0]],[[0,3,2],[4,2,1]],[[0,2,1],[2,2,0],[4,3,2],[6,3,0]],[[0,3,2],[2,2,0],[4,2,1],[6,2,3]],[[0,2,3],[2,2,1],[4,2,0],[6,1,3]]];
-    for(let r=0;r<3;r++)C.forEach((c,i)=>{const t=(r*8+i)*8,sh=voicings(c)[0],root=(()=>{for(let s=5;s>=0;s--)if(sh[s]>=0)return s+1})(),mel=r<2?M[i]:V[i];for(const[o,s,f]of mel)put(t+o,s,f).d=2;put(t,root,sh[root-1]).d=2;const inn=[4,3,2].filter(s=>s!==root&&sh[s-1]>=0),pt=r===0?[[4,0]]:[[2,0],[4,1],[6,0]];for(const[o,j]of pt){const s=inn.filter(s=>!score.notes.some(n=>n.t===t&&n.s===s))[j]||inn[0];if(!score.notes.some(n=>n.t===t+o&&n.s===s)&&!(r===2&&mel.some(q=>q[0]===o)))put(t+o,s,sh[s-1]).d=r?2:4}if(!r)score.notes.forEach(n=>{if(n.t===t)n.d=4})});
-    [[5,3],[4,2],[3,0],[2,1],[1,0]].forEach(([s,f])=>put(192,s,f).d=16);score.sm=[{t:192,v:'r'}];score.sec=[{t:0,x:'主題'},{t:64,x:'變奏一'},{t:128,x:'變奏二'}]}
+  else if(k==='canon'){tone0('nylon');canonFull()}
   else{Object.assign(score,{title:'刷法與技巧示範',credit:'每一段示範一種寫法',tempo:84,key:1,capo:2,measures:12,chords:prog('G D Em Cadd9 G D Em Cadd9 Em7 D G .',16).filter(c=>c.x),sec:[{t:0,x:'刷法'},{t:64,x:'切音'},{t:128,x:'技巧'}]});const a=genAcc('D-DU-UDU',2,[0,64],{restart:true}),b=genAcc('D-XU-UXU',2,[64,128],{restart:true});score.notes=[...a.notes,...b.notes];score.sm=[...a.sm,...b.sm];
     const P=(t,s,f,d,o)=>Object.assign(put(t,s,f),{d},o);P(128,4,0,2,{lk:'h'});P(130,4,2,2);P(132,3,0,2,{lk:'h'});P(134,3,2,2,{lk:'h'});P(136,3,0,2);P(138,2,3,2,{lk:'s'});P(140,2,5,4,{vb:1});P(144,4,0,2);P(146,3,2,2);P(148,5,0,2,{x:'p'});P(150,3,2,2);P(152,2,3,2);P(154,1,2,2);P(156,5,0,2,{x:'p'});P(158,2,3,2,{ac:1});
     for(let i=0;i<4;i++)P(160+i*2,6,3,2,{pm:1});P(168,3,12,4,{hm:1});P(172,2,12,4,{hm:1});[[6,3],[5,2],[4,0],[3,0],[2,0],[1,3]].forEach(([s,f])=>P(176,s,f,16));score.sm.push({t:176,v:'r'})}
