@@ -366,6 +366,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <h3>新曲譜與範例</h3>
       <button class="btn" id="fNew">新曲譜</button>
       <div class="row"><label>內建範例<select id="fDemoSel"><option value="star">小星星・民謠吉他（只彈和弦伴奏，旋律用唱的）</option><option value="starc">小星星・古典吉他（吉他彈出主旋律）</option><option value="canon">卡農・華麗獨奏完整版（泛音、輪指、打板）</option><option value="canonr">卡農・電吉他炫技版（點弦、掃弦、推弦）</option><option value="strum">刷法與技巧示範</option></select></label><button class="btn" id="fDemo" style="flex:0 0 auto">載入範例</button></div>
+      <p class="hint">網頁版本：2027-01-02 第 3 版</p>
       <h3>儲存與列印</h3>
       <button class="btn ac" id="fJson">儲存編輯檔 (.json)</button><label class="btn" for="jFile">開啟編輯檔…</label>
       <input type="file" id="jFile" accept=".json,application/json" hidden>
@@ -776,9 +777,10 @@ function rows(){const r={};let y=4;const hasTop=score.sec.length||Object.values(
   r.sec=y+12;if(hasTop)y+=24;r.ch=y+14;r.dia=y+20;if(score.chords.length)y+=$('oDia').value==='none'?20:66;y+=22;r.T=y;r.B=y+5*S;r.st=r.B+30;y=r.st+6;if(score.notes.some(n=>NI(n.t)||NI(n.d)))y+=13;if(score.notes.some(n=>n.rh)&&$('oFg').checked){r.rh=y+12;y+=16}
   r.sm=y+14;if(score.sm.length)y+=22;r.jp=y+22;if($('oJp').checked&&jpNotes().length)y+=46;
   r.ly=[y+14,y+14];if(score.lyr.some(l=>!l.v)){y+=22;r.ly[1]=y+14}if(score.lyr.some(l=>l.v))y+=22;r.H=y+16;return r}
-function layout(){const W=Math.max(300,Math.floor($('sheet').clientWidth)),N=Math.max(measureCount(),mOf(cu.t)+1),mn={},sys=[],ms=[];let m=0;
-  {const on=[...new Set(score.notes.map(n=>n.t))].sort((a,b)=>a-b);on.forEach((t,i)=>{const d=on[i+1]-t;if(d<.9){const q=mOf(t);mn[q]=Math.min(mn[q]||9,d)}})}
-  const wOf=m=>mLen(m)*Math.max(st.zoom,mn[m]?18/Math.max(.45,mn[m]):0)+PADL+PADR;/* 六連音等密集小節加寬，數字才不會疊在一起 */
+function layout(){let W=Math.max(300,Math.floor($('sheet').clientWidth));const N=Math.max(measureCount(),mOf(cu.t)+1),mn={},sys=[],ms=[];let m=0;
+  /* 依相鄰兩個數字的實際寬度（兩位數、泛音記號、滑入斜線）算出每小節至少要多寬，數字才不會疊在一起 */
+  {const G=groups(),hw=(g,a)=>Math.max(...g.ns.map(n=>(!n.x&&n.f>9?8:5)+(a?(n.hm?10:n.bd?8:0):(n.si?8:0))));G.forEach((g,i)=>{const h=G[i+1];if(!h)return;const q=mOf(g.t);if(mOf(h.t)!==q)return;mn[q]=Math.max(mn[q]||0,(hw(g,1)+hw(h,0)+6)/Math.max(.45,h.t-g.t))})}
+  const wOf=m=>mLen(m)*Math.max(st.zoom,mn[m]||0)+PADL+PADR;{let w=0;for(let q=0;q<N;q++)if(mn[q])w=Math.max(w,mLen(q)*mn[q]+PADL+PADR);W=Math.max(W,Math.ceil(w)+74)}
   while(m<N){const first=!sys.length,hx=first?66:38,av=W-hx-8;let sum=0,m1=m;while(m1<N&&(m1===m||sum+wOf(m1)<=av)){sum+=wOf(m1);m1++}
     const k=(m1<N||sum>av*.72)?av/sum:1,s={i:sys.length,m0:m,m1,hx,first,mx:{},mw:{},um:{}};let x=hx;
     for(let q=m;q<m1;q++){const w=wOf(q)*k;s.mx[q]=x;s.mw[q]=w;s.um[q]=(w-PADL-PADR)/mLen(q);x+=w;ms[q]=s}s.endX=x;sys.push(s);m=m1}
