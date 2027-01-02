@@ -709,7 +709,7 @@ const needSel=t=>msg(t,1);
 /* ---------- 狀態與存檔 ---------- */
 const snap=()=>JSON.stringify(score);
 function pushUndo(){undoS.push(snap());if(undoS.length>150)undoS.shift();redoS=[];
-  if(play&&!play.pend){play.pend=1;setTimeout(()=>{if(play)startPlay(Math.max(0,Math.floor((AC.currentTime-play.t0)/play.spu+play.from)),play.opt)},0)}}
+  if(play&&!play.pend){play.pend=1;setTimeout(()=>{if(play)startPlay(playPos(),play.opt)},0)}}
 function swap(a,b){if(!a.length)return;stopPlay();b.push(snap());score=JSON.parse(a.pop());sel.clear();syncForm();render()}
 const undo=()=>swap(undoS,redoS),redo=()=>swap(redoS,undoS);
 function adopt(s){const num=v=>Math.max(0,Math.round(+v||0)),tt=v=>Math.max(0,r3(+v||0)),arr=a=>Array.isArray(a)?a.filter(x=>x&&isFinite(x.t)):[];
@@ -841,7 +841,7 @@ function drawLinks(parts){const R=L.R,yS=q=>R.T+(q-1)*S,done=new Set();
   for(const n of score.notes.slice().sort((a,b)=>a.s-b.s)){if(!n.lk)continue;const b=nextOn(n);if(!b)continue;const p=tX(n.t),q=tX(b.t),y=yS(n.s),lab=n.lk==='s'?'S':b.f<n.f?'P':'H',k=n.t+lab;
     const seg=(i,x1,x2)=>{const o=parts[i];if(n.lk==='s')o.push(`<path class="lg2" d="M${x1} ${y+(b.f>=n.f?3.5:-3.5)}L${x2} ${y-(b.f>=n.f?3.5:-3.5)}"/>`);o.push(`<path class="lg2" d="M${x1-4} ${y-7}Q${(x1+x2)/2} ${y-14} ${x2+4} ${y-7}"/>`);if(!done.has(k)){done.add(k);o.push(`<text class="tech" x="${(x1+x2)/2}" y="${Math.min(y-13,R.T-10)}" text-anchor="middle">${lab}</text>`)}};
     if(p.s===q.s)seg(p.s.i,p.x+8,q.x-8);else seg(p.s.i,p.x+8,p.s.endX-4)}}
-function render(){urSync();L=layout();const its=[],byM={};for(const g of groups()){let pv=null;splitDur(g.t,g.len).forEach((p,k)=>{const it={start:p.start,len:p.len,g,first:!k};if(pv)pv.next=it;pv=it;its.push(it);const m=mOf(p.start);(byM[m]||(byM[m]=[])).push(it)})}
+function render(){urSync();L=layout();curBox=null;const its=[],byM={};for(const g of groups()){let pv=null;splitDur(g.t,g.len).forEach((p,k)=>{const it={start:p.start,len:p.len,g,first:!k};if(pv)pv.next=it;pv=it;its.push(it);const m=mOf(p.start);(byM[m]||(byM[m]=[])).push(it)})}
   const parts=L.sys.map(s=>drawSystem(s,byM)),yS=q=>L.R.T+(q-1)*S;
   for(const it of its){const nx=it.next;if(!nx)continue;for(const n of it.g.ns){const y=yS(n.s);if(nx.sv===it.sv)tie(parts[it.sv.i],it.x+5,nx.x-5,y,-1);else tie(parts[it.sv.i],it.x+5,it.sv.endX-2,y,-1)}}
   drawLinks(parts);
@@ -941,11 +941,14 @@ function lyrSlots(mode){mode=mode||'auto';if(mode==='auto'){if(score.mel.length)
 /* ---------- 聲音：撥弦合成（Karplus–Strong），不需下載音檔 ---------- */
 let AC=null,bus=null;
 const GI={steel:{b:.3,t:5.2,br:.5,pk:.16},nylon:{b:.46,t:3.4,br:.24,pk:.3},clean:{b:.36,t:6.5,br:.38,pk:.24}};
-function chain(ctx,vol){const inG=ctx.createGain();inG.gain.value=1;const f1=ctx.createBiquadFilter();f1.type='peaking';f1.frequency.value=110;f1.Q.value=1.1;f1.gain.value=3.5;const f2=ctx.createBiquadFilter();f2.type='peaking';f2.frequency.value=220;f2.Q.value=1.4;f2.gain.value=2.5;const f3=ctx.createBiquadFilter();f3.type='highshelf';f3.frequency.value=5200;f3.gain.value=-4;
-  const cp=ctx.createGain();cp.gain.value=.95;const ws=ctx.createWaveShaper(),cv0=new Float32Array(4097);for(let i=0;i<4097;i++){const x=(i/2048-1)*3,a=Math.abs(x);cv0[i]=Math.sign(x)*(a<.5?a:.5+.45*Math.tanh((a-.5)/.45))}ws.curve=cv0;const pre=ctx.createGain();pre.gain.value=1/3;const out=ctx.createGain();out.gain.value=vol;
-  const len=Math.round(ctx.sampleRate*1.1),ir=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let z=7+c*31;for(let i=0;i<len;i++){z=(z*16807)%2147483647;d[i]=(z/1073741823.5-1)*Math.exp(-i/len*6.5)}}
-  const cv=ctx.createConvolver();cv.buffer=ir;const wet=ctx.createGain();wet.gain.value=.16;inG.connect(f1);f1.connect(f2);f2.connect(f3);f3.connect(cp);f3.connect(cv);cv.connect(wet);wet.connect(cp);cp.connect(pre);pre.connect(ws);ws.connect(out);out.connect(ctx.destination);return{in:inG,out}}
-function audio(){if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'balanced'});bus=chain(AC,+$('vol').value)}if(AC.state==='suspended')AC.resume();return AC}
+/* 琴身等化；wet＝加上殘響（只在離線運算時用） */
+function body(ctx,dest,wet){const g=ctx.createGain(),F=(t,f,q,d)=>{const b=ctx.createBiquadFilter();b.type=t;b.frequency.value=f;if(q)b.Q.value=q;b.gain.value=d;return b},f1=F('peaking',110,1.1,3.5),f2=F('peaking',220,1.4,2.5),f3=F('highshelf',5200,0,-4);g.connect(f1);f1.connect(f2);f2.connect(f3);f3.connect(dest);
+  if(wet){const len=Math.round(ctx.sampleRate*1.1),ir=ctx.createBuffer(1,len,ctx.sampleRate),d=ir.getChannelData(0);let z=7;for(let i=0;i<len;i++){z=(z*16807)%2147483647;d[i]=(z/1073741823.5-1)*Math.exp(-i/len*6.5)}const cv=ctx.createConvolver();cv.buffer=ir;const w=ctx.createGain();w.gain.value=.16;f3.connect(cv);cv.connect(w);w.connect(dest)}return g}
+/* 平滑限幅，不會超過上限 */
+function limiter(ctx,vol){const pre=ctx.createGain(),ws=ctx.createWaveShaper(),c=new Float32Array(4097),out=ctx.createGain();for(let i=0;i<4097;i++){const x=(i/2048-1)*3,a=Math.abs(x);c[i]=Math.sign(x)*(a<.5?a:.5+.45*Math.tanh((a-.5)/.45))}ws.curve=c;pre.gain.value=.95/3;out.gain.value=vol;pre.connect(ws);ws.connect(out);out.connect(ctx.destination);return{pre,out}}
+/* 音訊輸出一旦開啟就保持運作：用聽不見的極小雜訊撐著，避免音效卡或系統錄音反覆啟停而產生爆音 */
+function audio(){if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});const l=limiter(AC,+$('vol').value);bus={pre:l.pre,out:l.out,in:body(AC,l.pre,false)};const n=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=n.getChannelData(0);let z=5;for(let i=0;i<d.length;i++){z=(z*16807)%2147483647;d[i]=(z/1073741823.5-1)*5e-5}const k=AC.createBufferSource();k.buffer=n;k.loop=true;k.connect(AC.destination);k.start()}if(AC.state!=='running')AC.resume();return AC}
+for(const t of['pointerdown','keydown'])addEventListener(t,()=>{try{audio()}catch(e){}},{once:true,capture:true});
 const BUF={},SR=44100;
 function pluckBuf(k,m){const id=k+m;if(BUF[id])return BUF[id];const I=GI[k],f=440*2**((m-69)/12),P=SR/f,b=Math.min(.5,I.b*(m<50?.8:1));let N=Math.floor(P-b),fr=P-b-N;if(fr<.1){fr+=1;N--}const C=(1-fr)/(1+fr),T=Math.max(1.1,I.t*2**(-(m-40)/22)),g=10**(-3*P/SR/T),len=Math.round(SR*Math.min(3.6,T*.8));
   const buf=new AudioBuffer({length:len,numberOfChannels:1,sampleRate:SR}),out=buf.getChannelData(0),d=new Float32Array(N);let z=m*977+13,lp=0;for(let i=0;i<N;i++){z=(z*16807)%2147483647;d[i]=z/1073741823.5-1}let l2=0;for(let r=0;r<2;r++)for(let i=0;i<N;i++){lp+=(d[i]-lp)*I.br;l2+=(lp-l2)*I.br;if(r)d[i]=l2}
@@ -955,13 +958,13 @@ function pluckBuf(k,m){const id=k+m;if(BUF[id])return BUF[id];const I=GI[k],f=44
   return BUF[id]=buf}
 function noiseBuf(k){const id='x'+k;if(BUF[id])return BUF[id];const len=SR*(k==='p'?.22:.11)|0,buf=new AudioBuffer({length:len,numberOfChannels:1,sampleRate:SR}),o=buf.getChannelData(0);let z=99,l=0;for(let i=0;i<len;i++){z=(z*16807)%2147483647;const r=z/1073741823.5-1,t=i/SR;l+=(r-l)*(k==='p'?.12:.3);o[i]=k==='p'?l*1.1*Math.exp(-t*45)+.55*Math.sin(6.283*(95*t))*Math.exp(-t*26):l*.75*Math.exp(-t*55)}for(let i=0;i<66;i++)o[i]*=i/66;return BUF[id]=buf}
 /* q：{m 音高, x 悶音/拍弦, pm, soft, vb, to 滑到幾個半音} */
-function gtr(ctx,dest,q,t0,dur,vel){const g=ctx.createGain(),s=ctx.createBufferSource();s.buffer=q.x?noiseBuf(q.x):pluckBuf($('inst').value,q.m);if(q.x==='m')s.playbackRate.value=.8+(q.s?(6-q.s)*.09:.2);
+function gtr(ctx,dest,q,t0,dur,vel,cut){const g=ctx.createGain(),s=ctx.createBufferSource();s.buffer=q.x?noiseBuf(q.x):pluckBuf($('inst').value,q.m);if(q.x==='m')s.playbackRate.value=.8+(q.s?(6-q.s)*.09:.2);
   let node=s;if(q.soft||q.hm||q.pm){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=q.pm?700:q.hm?2600:1500;s.connect(f);node=f}node.connect(g);g.connect(dest);
-  const end=t0+Math.max(.05,q.pm?Math.min(dur,.16):dur);g.gain.setValueAtTime(vel,t0);g.gain.setTargetAtTime(0,end,q.pm?.05:.045);
+  const end=t0+Math.max(.05,q.pm?Math.min(dur,.16):dur);g.gain.setValueAtTime(vel,t0);g.gain.setTargetAtTime(0,end,cut?.012:q.pm?.05:.045);
   if(q.to){s.playbackRate.setValueAtTime(1,Math.max(t0,end-.1));s.playbackRate.linearRampToValueAtTime(2**(q.to/12),end)}if(q.si){s.playbackRate.setValueAtTime(2**(-2/12),t0);s.playbackRate.linearRampToValueAtTime(1,t0+.09)}
   if(q.bd){s.playbackRate.setValueAtTime(1,t0+.07);s.playbackRate.linearRampToValueAtTime(2**(q.bd/12),t0+.07+Math.min(.22,dur*.4))}
   if(q.vb){const l=ctx.createOscillator(),a=ctx.createGain();l.frequency.value=5.5;a.gain.value=.011;l.connect(a);a.connect(s.playbackRate);l.start(t0+.12);l.stop(end+.2)}
-  s.start(t0);s.stop(end+.35);return{g,s,end:end+.35}}
+  const z=end+(cut?.13:.4);s.start(t0);s.stop(z);return{g,s,end:z}}
 function melV(ctx,dest,m,t0,dur,vel){const k=$('minst').value,H={flute:[1,.18,.06,.02],piano:[1,.42,.2,.11,.06,.03],organ:[1,.6,.1,.4,0,.15]}[k],o=ctx.createOscillator(),g=ctx.createGain(),im=new Float32Array([0,...H]);o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(im.length),im));o.frequency.value=440*2**((m-69)/12);o.connect(g);g.connect(dest);
   const e=t0+Math.max(.08,dur*.96),v=vel*.2;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+(k==='flute'?.05:.008));if(k==='piano')g.gain.setTargetAtTime(v*.15,t0+.03,.6);else g.gain.setValueAtTime(v,e);g.gain.setTargetAtTime(0,e,.05);o.start(t0);o.stop(e+.4);return{g,s:o,end:e+.4}}
 const vo=new Map();
@@ -987,21 +990,37 @@ function expand(part){const segs=[];let v=0;for(const m of playOrder()){segs.pus
     for(const n of g.ns){const r=R.get(n.id),beat=(g.t-mVS(mOf(g.t)))%beatU()===0?1:.86;add(g.t,{k:'g',n,d:r.d,off:off.get(n),q:{m:midiOf(n),x:n.x,hm:n.hm,pm:n.pm,vb:n.vb,si:n.si,bd:n.bd,soft:r.soft,to:r.to,s:n.s},vel:beat*acc*(dir==='u'?.72:1)*(r.soft?.75:1)/den*DYNV})}}
   if(part!=='g')for(const n of score.mel)add(n.t,{k:'m',n,d:n.d,off:0,vel:1});
   for(const g of segs)for(const e of by[g.m]||[]){const r=e.t-mVS(g.m),dl=sw&&!NI(r)?warp(r)-r:0;ev.push({...e,t:g.v+e.t-g.a+dl})}ev.sort((a,b)=>a.t-b.t||a.off-b.off);return{segs,ev,total:v}}
-function sound(ctx,dest,e,t,spu){return e.k==='g'?gtr(ctx,dest,e.q,t+e.off,e.d*spu-e.off,+$('gVol').value*e.vel):melV(ctx,dest,e.n.m+score.capo,t,e.d*spu,+$('mVol').value)}
-function startPlay(atV,opt){haltPlay(opt&&opt.loop&&play?1:0);opt=opt||{};if(opt.a0==null)opt.a0=atV;const X=expand(opt.part||$('pPart').value);if(!X.ev.length){msg('沒有可以播放的內容，請先輸入音符或載入範例',1);return}const cold=!AC||AC.state!=='running';audio();warm(X.ev);let from=atV;
+/* 把事件換算成秒，並先算好每個音何時收掉（同弦再彈、旋律換音） */
+function plan(X,spu,from,to){const ev=X.ev.filter(e=>e.t>=from&&e.t<to).map(e=>({...e,s:(e.t-from)*spu+e.off,len:Math.max(.06,e.d*spu-e.off),m:e.k==='m'?e.n.m+score.capo:0})).sort((a,b)=>a.s-b.s),last={};for(const e of ev){const k=e.k==='g'?e.n.s:'m',p=last[k];if(p&&p.s+p.len>e.s-.03){p.len=Math.max(.02,e.s-p.s);p.cut=1}last[k]=e}return ev}
+/* 離線算好一段聲音；回傳的緩衝區包含尾音與殘響 */
+async function renderSeg(ev,beats,t0,sr){if(!ev.length&&!beats.length)return null;warm(ev);const gv=+$('gVol').value,mv=+$('mVol').value,end=Math.max(t0+.1,...ev.map(e=>e.s+e.len+.45),...beats.map(b=>b.s+.1))-t0+(ev.length?.9:0),o=new OfflineAudioContext(1,Math.ceil(end*sr),sr),d=body(o,o.destination,true);
+  for(const e of ev)if(e.k==='g')gtr(o,d,e.q,Math.max(0,e.s-t0),e.len,gv*e.vel,e.cut);else melV(o,d,e.m,Math.max(0,e.s-t0),e.len,mv);for(const b of beats)click(o,o.destination,Math.max(0,b.s-t0),b.acc);return o.startRendering()}
+const playPos=()=>play?isFinite(play.t0)?Math.max(play.from,Math.floor((AC.currentTime-play.t0)/play.spu+play.from)):play.from:0;
+/* 播放：整首分段離線算好再接著播，播放中不做即時合成 */
+function startPlay(atV,opt){haltPlay(opt&&opt.loop&&play?1:0);opt=opt||{};if(opt.a0==null)opt.a0=atV;const X=expand(opt.part||$('pPart').value);if(!X.ev.length){msg('沒有可以播放的內容，請先輸入音符或載入範例',1);return}audio();let from=atV;
   if(from==null){const ns=selNotes(),a=ns.length?Math.min(...ns.map(n=>n.t)):cu.t<endU()?cu.t:0,g=X.segs.find(g=>g.m===mOf(a));from=g?g.v+a-g.a:0}
-  const to=opt.to!=null?opt.to:X.total,spu=15/score.tempo/(opt.rate||1);play={t0:AC.currentTime+(cold?.35:.16),spu,from,ev:X.ev.filter(e=>e.t>=from&&e.t<to),i:0,segs:X.segs,end:to,opt,hl:[],bt:(opt.metro!=null?opt.metro:$('gMetro').checked)?beatList(X.segs).filter(b=>b.v>=from&&b.v<to):[],bi:0};
-  const P=play,tick=()=>{const lim=AC.currentTime+(document.hidden?1.8:.5);while(P.i<P.ev.length){const e=P.ev[P.i],t=P.t0+(e.t-from)*spu;if(t>lim)break;if(t<AC.currentTime-.05){P.i++;continue}const v=sound(AC,bus.in,e,Math.max(t,AC.currentTime+.005),spu);live(e.k==='g'?e.n.s:'m',v,t+e.off);if(e.k==='g')P.hl.push({n:e.n,on:t,off:t+Math.min(e.d,8)*spu-.03});P.i++}
-    while(P.bi<P.bt.length){const b=P.bt[P.bi],t=P.t0+(b.v-from)*spu;if(t>lim)break;click(AC,bus.out,t,b.acc);P.bi++}};P.tick=tick;tick();P.timer=setInterval(tick,60);
-  $('playTx').textContent='停止';$('playIc').setAttribute('d','M1 1H9V9H1Z');if(!opt.quiet)msg('播放中…');placeCaret();fbPaint();
-  const frame=()=>{if(play!==P)return;const now=AC.currentTime,tv=Math.max(from,(now-P.t0)/spu+from);P.hl=P.hl.filter(h=>h.off>now);const k=P.hl.filter(h=>h.on<=now).map(h=>h.n.id).join();if(k!==P.k){P.k=k;fbPaint(P.hl.filter(h=>h.on<=now).map(h=>h.n))}
-    if(tv>P.end+(opt.to!=null?0:1)){if(opt.loop){const n=opt.n=(opt.n||1)+1;if(opt.onLoop)opt.onLoop(n);startPlay(opt.a0,opt);return}haltPlay(2.5);if(opt.onEnd)opt.onEnd();return}posCur(tv,P.segs);P.raf=requestAnimationFrame(frame)};P.raf=requestAnimationFrame(frame)}
-function haltPlay(tail){if(!play)return;const p=play;play=null;clearInterval(p.timer);cancelAnimationFrame(p.raf);if(!tail)for(const v of ring)quiet(v,AC.currentTime);ring.clear();vo.clear();$('cur').style.display='none';jpNow(null);csNow(null);$('playTx').textContent='播放';$('playIc').setAttribute('d','M1 0L9 5L1 10Z');placeCaret();fbPaint();status()}
+  const to=opt.to!=null?opt.to:X.total,spu=15/score.tempo/(opt.rate||1),sr=AC.sampleRate,ev=plan(X,spu,from,to),beats=((opt.metro!=null?opt.metro:$('gMetro').checked)?beatList(X.segs).filter(b=>b.v>=from&&b.v<to):[]).map(b=>({s:(b.v-from)*spu,acc:b.acc})),total=(to-from)*spu;
+  /* 第一段短一點，按下後很快就能開始 */
+  const cuts=[0];for(let t=2;t<total;t+=4)cuts.push(Math.round(t*sr)/sr);cuts.push(Infinity);const g=AC.createGain();g.connect(bus.pre);
+  const P=play={t0:Infinity,spu,from,segs:X.segs,end:to,opt,g,src:[],i:0,ev,h:0,on:[]},inS=(a,b)=>x=>x.s>=a-1e-6&&x.s<b-1e-6;
+  /* 同一段反覆練習時，沿用算好的聲音 */
+  const key=[snap(),from,to,spu,$('inst').value,$('minst').value,$('gVol').value,$('mVol').value,$('gSwing').checked,beats.length,opt.part].join('|'),cache=opt.loop?(opt.cache&&opt.cache.key===key?opt.cache:(opt.cache={key,b:[]})):null;
+  P.pump=async()=>{if(P.busy)return;P.busy=1;try{while(play===P&&P.i<cuts.length-1&&(P.i<2||P.t0+cuts[P.i]<AC.currentTime+12)){const i=P.i,c0=cuts[i],f=inS(c0,cuts[i+1]),b=cache&&i in cache.b?cache.b[i]:await renderSeg(ev.filter(f),beats.filter(f),c0,sr);if(cache)cache.b[i]=b;if(play!==P)return;
+      if(!i){/* 等音訊輸出真正跑起來，再決定開始時間 */let w=0;while(AC.currentTime<.25&&w++<60){await new Promise(r=>setTimeout(r,25));if(play!==P)return}P.t0=Math.ceil((AC.currentTime+(opt.n?.06:.2))*sr)/sr}
+      const late=AC.currentTime+.03-(P.t0+c0);if(late>0)P.t0+=Math.ceil(late*sr)/sr;/* 真的來不及就順延，不硬擠 */
+      if(b){const n=AC.createBufferSource();n.buffer=b;n.connect(g);n.start(P.t0+c0);P.src.push(n)}P.i++}}catch(e){if(play===P){haltPlay();msg('播放失敗：'+e.message,1)}}finally{P.busy=0}};
+  P.pump();P.timer=setInterval(P.pump,500);$('playTx').textContent='停止';$('playIc').setAttribute('d','M1 1H9V9H1Z');if(!opt.quiet)msg('播放中…');placeCaret();fbPaint([]);
+  const lag=Math.min(.25,AC.outputLatency||AC.baseLatency||0),frame=()=>{if(play!==P)return;P.raf=requestAnimationFrame(frame);if(!isFinite(P.t0))return;const now=AC.currentTime-P.t0-lag,tv=Math.max(from,now/spu+from);let ch=0;while(P.h<ev.length&&ev[P.h].s<=now){const e=ev[P.h++];if(e.k==='g'){P.on.push({n:e.n,off:e.s+Math.min(e.len,8*spu)-.03});ch=1}}const k=P.on.length;P.on=P.on.filter(h=>h.off>now);if(ch||k!==P.on.length)fbPaint(P.on.map(h=>h.n));
+    if(tv>P.end+(opt.to!=null?0:1)){if(opt.loop){const n=opt.n=(opt.n||1)+1;if(opt.onLoop)opt.onLoop(n);startPlay(opt.a0,opt);return}haltPlay(1);if(opt.onEnd)opt.onEnd();return}posCur(tv,P)};P.raf=requestAnimationFrame(frame)}
+function haltPlay(tail){if(!play)return;const p=play;play=null;clearInterval(p.timer);cancelAnimationFrame(p.raf);if(!tail){const t=AC.currentTime+.01;p.g.gain.setValueAtTime(1,t);p.g.gain.setTargetAtTime(0,t,.018);p.src.forEach(n=>{try{n.stop(t+.2)}catch(e){}})}$('cur').style.display='none';jpNow(null);csNow(null);$('playTx').textContent='播放';$('playIc').setAttribute('d','M1 0L9 5L1 10Z');placeCaret();fbPaint();status()}
 const stopPlay=()=>{if(pr.on)prStop('已停止練習');haltPlay()};
-function posCur(tv,segs){const g=segs.find(g=>tv>=g.v&&tv<g.v+g.len)||segs[segs.length-1],t=Math.min(g.a+tv-g.v,g.a+g.len-.01);if(view==='jp'){jpNow(t);return}if(view==='cs'){csNow(t);return}const q=tX(t);if(!q)return;const sv=sheet.children[q.s.i],pr=$('paper').getBoundingClientRect(),r=sv.getBoundingClientRect(),k=r.width/L.W,c=$('cur');
-  c.style.display='block';c.style.left=r.left-pr.left+q.x*k-1+'px';c.style.top=r.top-pr.top+(L.R.T-10)*k+'px';c.style.height=(5*S+44)*k+'px';const w=$('wrap'),wr=w.getBoundingClientRect();if(w.scrollHeight>w.clientHeight+4){if(r.top<wr.top+30||r.bottom>wr.bottom)w.scrollTop+=r.top-wr.top-46}else if(r.top<0||r.bottom>innerHeight)scrollBy(0,r.top-80)}
+/* 播放游標：只在換行或版面改變時量位置，平常只做位移，不讓瀏覽器重新排版 */
+let curBox=null;addEventListener('resize',()=>curBox=null);
+function posCur(tv,P){let g=P.sg;if(!g||tv<g.v||tv>=g.v+g.len)g=P.sg=P.segs.find(g=>tv>=g.v&&tv<g.v+g.len)||P.segs[P.segs.length-1];const t=Math.min(g.a+tv-g.v,g.a+g.len-.01);if(view!=='tab'){if(P.lt!=null&&t>=P.lt&&t-P.lt<.25)return;P.lt=t;view==='jp'?jpNow(t):csNow(t);return}const q=tX(t);if(!q)return;const c=$('cur'),sv=sheet.children[q.s.i];
+  if(!curBox||curBox.sv!==sv||curBox.P!==P){const pr=$('paper').getBoundingClientRect(),r=sv.getBoundingClientRect(),k=r.width/L.W;curBox={sv,P,k,x:r.left-pr.left};c.style.display='block';c.style.left='0';c.style.top=r.top-pr.top+(L.R.T-10)*k+'px';c.style.height=(5*S+44)*k+'px';const w=$('wrap'),wr=w.getBoundingClientRect();if(w.scrollHeight>w.clientHeight+4){if(r.top<wr.top+30||r.bottom>wr.bottom)w.scrollTop+=r.top-wr.top-46}else if(r.top<0||r.bottom>innerHeight)scrollBy(0,r.top-80)}
+  c.style.transform=`translate3d(${(curBox.x+q.x*curBox.k-1).toFixed(1)}px,0,0)`}
 $('play').onclick=()=>{if(play)stopPlay();else{if(pr.on)prStop();startPlay()}};
-const replay=()=>{if(play)startPlay(Math.max(0,Math.floor((AC.currentTime-play.t0)/play.spu+play.from)),play.opt)};
+const replay=()=>{if(play)startPlay(playPos(),play.opt)};
 
 /* ---------- 指板 ---------- */
 const FB={x:f=>f===0?2.2:5+(f-.5)*95/17,y:s=>7+(s-1)*14.6};
@@ -1052,7 +1071,7 @@ function renderJp(){const box=$('jpView');box.style.fontSize=$('jpSize').value+'
     const w=Math.max(4,ks.length);H.push(`<div class="jm${r.s?' rs':''}${r.e?' re':''}${m===N-1&&!r.e?' fin':''}" style="flex:${w} 0 ${(w*1.75+.8).toFixed(2)}em">${sc}${r.v&&(R[m-1]||{}).v!==r.v?`<span class="jv">${r.v}.</span>`:''}${h}</div>`)}
   box.innerHTML=`<div class="jph">1 = ${fsh(realKey())}（Play ${kt}，Capo ${score.capo}）　${score.ts.join('/')}${jpIsMel()?'':'　<span style="font-weight:400;color:#6a6763">顯示吉他最高音</span>'}</div><div class="jpb" style="row-gap:${score.sec.length?26:10}px;padding-top:${score.sec.length?18:0}px">${H.join('')}</div>`;
   jpEl=[...box.querySelectorAll('.jt')].map(e=>({t:+e.dataset.t,z:+e.dataset.e,e}));jpC=null;const at=jpEl.find(k=>cu.t>=k.t&&cu.t<k.z);if(at&&!play)at.e.classList.add('here')}
-function jpNow(t){if(jpC){jpC.classList.remove('now');jpC=null}if(t==null||view!=='jp')return;const k=jpEl.find(k=>t>=k.t&&t<k.z);if(!k)return;jpC=k.e;jpC.classList.add('now');const r=jpC.getBoundingClientRect(),w=$('wrap'),b=w.getBoundingClientRect();if(w.scrollHeight>w.clientHeight+4&&(r.top<b.top+40||r.bottom>b.bottom-20))w.scrollTop+=r.top-b.top-b.height/3}
+function jpNow(t){if(t!=null&&jpC&&view==='jp'){const k=jpEl.find(k=>t>=k.t&&t<k.z);if(k&&k.e===jpC)return}if(jpC){jpC.classList.remove('now');jpC=null}if(t==null||view!=='jp')return;const k=jpEl.find(k=>t>=k.t&&t<k.z);if(!k)return;jpC=k.e;jpC.classList.add('now');const r=jpC.getBoundingClientRect(),w=$('wrap'),b=w.getBoundingClientRect();if(w.scrollHeight>w.clientHeight+4&&(r.top<b.top+40||r.bottom>b.bottom-20))w.scrollTop+=r.top-b.top-b.height/3}
 $('jpView').addEventListener('click',ev=>{const e=ev.target.closest('.jt');if(!e||play)return;cu.t=+e.dataset.t;const n=score.mel.find(n=>n.t===cu.t);if(n&&jpIsMel()&&okD(n.d)){st.dur=n.d;durUI()}if(n)hearM(n);render()});
 const hearM=n=>{if(play)return;try{audio();const t=AC.currentTime+.01;live('m',melV(AC,bus.in,n.m+score.capo,t,.4,+$('mVol').value),t)}catch(e){}};
 function melCut(a,b){score.mel=score.mel.filter(n=>!(n.t>=a&&n.t<b));score.mel.forEach(n=>{if(n.t<a&&n.t+n.d>a)n.d=r3(a-n.t)})}
@@ -1793,9 +1812,8 @@ function toMidi(){const T=120,en=new TextEncoder(),us=Math.round(6e7/score.tempo
   for(const[k,ch,pg,nm]of[['g',0,{steel:25,nylon:24,clean:27}[$('inst').value],'Guitar'],['m',1,73,'Melody']]){const ev=[{t:0,o:0,d:meta(3,[...en.encode(nm)])},{t:0,o:0,d:[0xC0|ch,pg]}];for(const e of X.ev){if(e.k!==k||e.q&&e.q.x==='p')continue;const m=k==='g'?e.q.m:e.n.m+score.capo,a=Math.round((e.t+e.off/(15/score.tempo))*T),b=Math.max(a+20,Math.round((e.t+(e.q&&e.q.x?.5:e.d))*T)-2),v=clamp(Math.round(92*Math.min(1.2,e.vel+.2)),20,127);ev.push({t:a,o:2,d:[0x90|ch,m,v]},{t:b,o:1,d:[0x80|ch,m,0]})}ev.sort((x,y)=>x.t-y.t||x.o-y.o);if(ev.length>2)tr.push(chunk(ev))}
   return new Blob([new Uint8Array([0x4D,0x54,0x68,0x64,0,0,0,6,0,1,0,tr.length,1,0xE0]),...tr.map(t=>new Uint8Array(t))],{type:'audio/midi'})}
 $('fMidi').onclick=()=>{if(!score.notes.length&&!score.mel.length){msg('曲譜是空的',1);return}download(fname('.mid'),toMidi());msg('已匯出 MIDI：'+fname('.mid'))};
-async function renderAudio(){const X=expand($('pPart').value);if(!X.ev.length)throw new Error('沒有可以匯出的音符');const spu=15/score.tempo,len=X.total*spu+4;if(len>900)throw new Error('曲子超過 15 分鐘，請分段匯出');const off=new OfflineAudioContext(1,Math.ceil(len*SR),SR),ch=chain(off,.9),last={};
-  for(const e of X.ev){const t=.05+e.t*spu,k=e.k==='g'?e.n.s:'m',v=sound(off,ch.in,e,t,spu),p=last[k];if(p&&p.end>t+e.off)quiet(p,t+e.off);last[k]=v}if($('gMetro').checked)for(const b of beatList(X.segs))click(off,ch.out,.05+b.v*spu,b.acc);
-  const d=(await off.startRendering()).getChannelData(0);let pk=0,z=0;for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;if(a>3e-4)z=i}const n=Math.min(d.length,z+SR/3|0),o=new Float32Array(n);for(let i=0;i<n;i++)o[i]=d[i]*.95/(pk||1);return{data:o,sr:SR}}
+async function renderAudio(){const X=expand($('pPart').value);if(!X.ev.length)throw new Error('沒有可以匯出的音符');const spu=15/score.tempo;if(X.total*spu>900)throw new Error('曲子超過 15 分鐘，請分段匯出');const ev=plan(X,spu,0,X.total).map(e=>({...e,s:e.s+.05})),bt=$('gMetro').checked?beatList(X.segs).map(b=>({s:b.v*spu+.05,acc:b.acc})):[],d=(await renderSeg(ev,bt,0,SR)).getChannelData(0);
+  let pk=0,z=0;for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;if(a>3e-4)z=i}const n=Math.min(d.length,z+SR/3|0),o=new Float32Array(n),g=.95/(pk||1);for(let i=0;i<n;i++)o[i]=d[i]*g;return{data:o,sr:SR}}
 let busy=false;async function expA(k){if(busy)return;busy=true;try{if(k==='mp3'){msg('正在準備 MP3 編碼器…');await loadLame()}msg('正在產生聲音…');const r=await renderAudio(),b=k==='mp3'?await encMp3(r.data,r.sr):encWav(r.data,r.sr);download(fname('.'+k),b);msg(`已匯出 ${fname('.'+k)}（${fmtT(r.data.length/r.sr)}）`)}catch(e){msg('匯出失敗：'+e.message,1)}busy=false}
 $('fMp3').onclick=()=>expA('mp3');$('fWav').onclick=()=>expA('wav');
 /* 曲庫 */
@@ -1812,7 +1830,7 @@ const gear=o=>{$('gearPop').hidden=!o;$('hGear').classList.toggle('on',o);$('hGe
 $('bUndo').onclick=undo;$('bRedo').onclick=redo;
 for(const id of['oDia','oStr','oX','oJp','oFg','csBars','csSize','csDia','jpSrc','jpChord','jpLyr','jpSize','inst','minst','gMetro','gSwing','pPart','vol','gVol','mVol','zoom']){const e=$(id),ck=e.type==='checkbox',v=pref('o.'+id,null);if(v!=null){if(ck)e.checked=v==='1';else{e.value=v;if(!e.value)e.selectedIndex=0}}
   const up=()=>{const o=$(id+'O');if(o)o.textContent=id==='zoom'?Math.round(e.value/15*100)+'%':Math.round(e.value*100)+'%'};up();e.addEventListener(e.type==='range'?'input':'change',()=>{prefSet('o.'+id,ck?(e.checked?'1':'0'):e.value);up();if(id==='zoom'){st.zoom=+e.value;render()}else if(id==='vol'){if(bus)bus.out.gain.value=+e.value}else if(/^(o|jp|cs)/.test(id))render();else if(['gMetro','gSwing','pPart','inst','minst'].includes(id)){if(play)replay();else if(id==='inst')warmIdle(),hearShape(voicings(pcName(tonicPc(),score.key))[0])}})}
-st.zoom=+$('zoom').value;
+st.zoom=+$('zoom').value;for(const id of['gVol','mVol'])$(id).addEventListener('change',replay);
 
 /* ---------- 鍵盤 ---------- */
 addEventListener('keydown',ev=>{const g=ev.target,c=ev.ctrlKey||ev.metaKey,k=ev.key,l=k.toLowerCase(),ty=g.matches&&g.matches('textarea,select,input:not([type=checkbox]):not([type=range])');
@@ -1849,7 +1867,7 @@ $('fDemo').onclick=()=>{stopPlay();pushUndo();demo($('fDemoSel').value);msg('已
 $('jText').value=STAR;$('lText').placeholder='一閃一閃亮晶晶';kbdShow(pref('kbd','1')==='1');panel(pref('panel','1')==='1');durUI();libRender();
 {let s=null;try{s=JSON.parse(localStorage.getItem(STORE)||'null')}catch(e){}if(s&&Array.isArray(s.notes)){score=adopt(s);syncForm();patDef();render()}else demo('star');const p=pref('pat','');if(p&&[...$('aPre').options].some(o=>o.value===p)&&score.ts[0]===4){$('aPre').value=p;$('aPre').onchange()}setView(['jp','cs'].includes(pref('view','tab'))?pref('view','tab'):'tab')}
 let lastW=0;new ResizeObserver(()=>{const w=$('sheet').clientWidth;if(w&&Math.abs(w-lastW)>2){lastW=w;render()}}).observe($('wrap'));
-document.addEventListener('visibilitychange',()=>{if(play)play.tick()});addEventListener('beforeprint',()=>{$('caret').style.display='none'});
+document.addEventListener('visibilitychange',()=>{if(play)play.pump()});addEventListener('beforeprint',()=>{$('caret').style.display='none'});
 }
 </script>
 </body>
