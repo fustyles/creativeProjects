@@ -306,7 +306,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
   <div class="brand"><i class="logo"></i>法蘭斯吉他譜工坊</div>
   <div class="trans">
     <button id="play" title="播放／停止（空白鍵）"><svg viewBox="0 0 10 10"><path id="playIc" d="M1 0L9 5L1 10Z"/></svg><span id="playTx">播放</span></button>
-    <select id="pPart" class="pill" title="播放哪一部分"><option value="both">吉他＋旋律</option><option value="g">只播吉他</option><option value="m">只播旋律</option></select>
+    <select id="pPart" class="pill" title="播放哪一部分"><option value="both">吉他＋演唱旋律</option><option value="g">只播吉他</option><option value="m">只播演唱旋律</option></select>
     <label class="pill tempo" title="速度（每分鐘拍數）"><span class="mus">♩</span>=<input type="number" id="hTempo" min="20" max="300" value="80"></label>
   </div>
   <div class="ur" role="group" aria-label="復原與重做">
@@ -365,14 +365,14 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
       <div id="libList"></div><p class="note" id="libInfo"></p>
       <h3>新曲譜與範例</h3>
       <button class="btn" id="fNew">新曲譜</button>
-      <div class="row"><label>內建範例<select id="fDemoSel"><option value="star">小星星（彈唱：旋律、歌詞、分解）</option><option value="canon">卡農（指彈：旋律與低音一起彈）</option><option value="strum">刷法與技巧示範</option></select></label><button class="btn" id="fDemo" style="flex:0 0 auto">載入範例</button></div>
+      <div class="row"><label>內建範例<select id="fDemoSel"><option value="star">小星星・民謠吉他（只彈和弦伴奏，旋律用唱的）</option><option value="starc">小星星・古典吉他（吉他彈出主旋律）</option><option value="canon">卡農・指彈（吉他彈出主旋律）</option><option value="strum">刷法與技巧示範</option></select></label><button class="btn" id="fDemo" style="flex:0 0 auto">載入範例</button></div>
       <h3>儲存與列印</h3>
       <button class="btn ac" id="fJson">儲存編輯檔 (.json)</button><label class="btn" for="jFile">開啟編輯檔…</label>
       <input type="file" id="jFile" accept=".json,application/json" hidden>
       <button class="btn" id="fPrint">列印／存成 PDF</button>
       <p class="note">列印的是目前檢視：六線譜、簡譜或和弦歌詞譜。</p>
       <h3>匯入</h3>
-      <label>轉成吉他譜的方式<select id="imMode"><option value="song">彈唱：主旋律變簡譜，自動配和弦與伴奏</option><option value="solo">指彈：把旋律和伴奏都放到吉他上</option></select></label>
+      <label>轉成吉他譜的方式<select id="imMode"><option value="song">民謠、電吉他：只彈和弦伴奏，主旋律變成簡譜</option><option value="solo">古典、指彈：吉他彈出主旋律和低音</option></select></label>
       <label class="ck"><input type="checkbox" id="imAuto" checked> 自動選好彈的調和 Capo</label>
       <div class="row"><label>MIDI 節奏對齊<select id="imQ"><option value="1">十六分音符</option><option value="2">八分音符</option></select></label></div>
       <label class="ck"><input type="checkbox" id="imTri" checked> 自動辨識三連音</label>
@@ -525,7 +525,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 
       <div class="ai on" id="ai-make">
         <div class="seg sm" id="mkMode"><button data-mk="edit" class="on">改編目前曲譜</button><button data-mk="new">重新創作</button></div>
-        <label id="mkKindL">曲譜類型<select id="mkKind"><option value="song">彈唱（旋律、歌詞、和弦與吉他伴奏）</option><option value="solo">指彈（吉他自己彈旋律和低音）</option></select></label>
+        <label id="mkKindL">曲譜類型<select id="mkKind"><option value="song">民謠、電吉他伴奏（只彈和弦，旋律用唱的）</option><option value="solo">古典、指彈（吉他彈出主旋律和低音）</option></select></label>
         <div id="mkScopeBox">
           <label>改編範圍<select id="mkScope">
             <option value="all">整首曲子</option>
@@ -983,7 +983,7 @@ const warp=r=>{const b=Math.floor(r/4)*4,p=r-b;return b+(p<2?p*4/3:8/3+(p-2)*2/3
 /* 每個音延續到同弦再彈、換和弦或休止為止 */
 function ringMap(){const gs=groups(),M=new Map(),rs=[];gs.forEach((g,i)=>{const e=g.t+g.len;if(gs[i+1]&&e<gs[i+1].t)rs.push(e)});const cc=score.chords.filter((c,i,a)=>i&&a[i-1].x!==c.x).map(c=>c.t),last=gs.length?gs[gs.length-1].t:0;
   const byS={};for(const n of score.notes.slice().sort((a,b)=>a.t-b.t))(byS[n.s]||(byS[n.s]=[])).push(n);
-  for(const a of Object.values(byS))a.forEach((n,i)=>{const nx=a[i+1];let e=n.t+48;if(nx)e=Math.min(e,nx.t);for(const c of cc)if(c>n.t){e=Math.min(e,Math.max(c,n.t+1));break}for(const r of rs)if(r>n.t){e=Math.min(e,r);break}if(n.t===last)e=Math.max(e,n.t+n.d);const pv=a[i-1];M.set(n.id,{d:Math.max(.5,e-n.t),soft:!!(pv&&pv.lk&&!n.x),to:n.lk==='s'&&nx?nx.f-n.f:0})});return M}
+  for(const a of Object.values(byS))a.forEach((n,i)=>{const nx=a[i+1];let e=n.t+48;if(nx)e=Math.min(e,nx.t);for(const c of cc)if(c>n.t){e=Math.min(e,Math.max(c,n.t+1));break}if(!score.chords.length)e=Math.min(e,n.s>=4?n.t+n.d:mStart(mOf(n.t)+1));for(const r of rs)if(r>n.t){e=Math.min(e,r);break}if(n.t===last)e=Math.max(e,n.t+n.d);const pv=a[i-1];M.set(n.id,{d:Math.max(.5,e-n.t),soft:!!(pv&&pv.lk&&!n.x),to:n.lk==='s'&&nx?nx.f-n.f:0})});return M}
 function expand(part){const segs=[];let v=0;for(const m of playOrder()){segs.push({m,a:mStart(m),v,len:mLen(m)});v+=mLen(m)}const R=ringMap(),by={},sm=new Map(score.sm.map(c=>[c.t,c.v])),sw=$('gSwing').checked&&score.ts[1]===4,ev=[];
   const add=(t,o)=>(by[mOf(t)]||(by[mOf(t)]=[])).push({...o,t});
   if(part!=='m')for(const g of groups()){const off=strOff(g.ns,sm.get(g.t)),dir=sm.get(g.t),acc=g.ns.some(n=>n.ac)?1.3:1,den=Math.sqrt(Math.max(1,g.ns.length/1.6));
@@ -1853,7 +1853,19 @@ const STAR=`1=C 4/4 速度=88
 詞: 一閃一閃亮晶晶 滿天都是小星星 掛在天上放光明 好像許多小眼睛 一閃一閃亮晶晶 滿天都是小星星`;
 const prog=(a,step)=>a.split(' ').map((x,i)=>({t:i*step,x})).filter(c=>c.x!=='.');
 function demo(k){score=blank();
-  if(k==='star'){applyJp(STAR,true);Object.assign(score,{title:'小星星',credit:'童謠　吉他分解伴奏',measures:12,chords:prog('C . F C F C G C C F C G C F C G C . F C F C G C',8),sec:[{t:0,x:'主歌'},{t:64,x:'副歌'},{t:128,x:'主歌'}]});const g=genAcc('T323',2,null,{restart:true,end:false});score.notes=g.notes.filter(n=>n.t<184);score.sm=[];put(184,5,3);[[4,2],[3,0],[2,1],[1,0]].forEach(([s,f])=>put(184,s,f));score.notes.forEach(n=>{if(n.t===184)n.d=8});score.sm.push({t:184,v:'r'})}
+  const tone0=v=>{$('inst').value=v;prefSet('o.inst',v)};
+  /* 民謠吉他：只彈和弦伴奏，主旋律用唱的（簡譜與歌詞） */
+  if(k==='star'){tone0('steel');applyJp(STAR,true);Object.assign(score,{title:'小星星',credit:'民謠吉他伴奏版：吉他彈和弦，主旋律用唱的',measures:12,chords:prog('C . F C F C G C C F C G C F C G C . F C F C G C',8),sec:[{t:0,x:'主歌'},{t:64,x:'副歌'},{t:128,x:'主歌'}]});score.chords.forEach(c=>{if(c.x==='F')c.sh=[1,1,2,3,-1,-1]});
+    const g=[genAcc('T323',2,[0,64],{restart:true}),genAcc('D-DU',2,[64,128],{restart:true}),genAcc('T323',2,[128,184],{restart:true})];score.notes=g.flatMap(x=>x.notes).filter(n=>n.t<184);score.sm=g.flatMap(x=>x.sm);[[5,3],[4,2],[3,0],[2,1],[1,0]].forEach(([s,f])=>put(184,s,f).d=8);score.sm.push({t:184,v:'r'});score.pats=[{p:'T323T323',u:2,x:'主歌'},{p:'D-DUD-DU',u:2,x:'副歌'}]}
+  /* 古典吉他：吉他自己彈出主旋律，加上低音與內聲 */
+  else if(k==='starc'){tone0('nylon');Object.assign(score,{title:'小星星',credit:'古典吉他獨奏版：主旋律由吉他彈出',tempo:88,measures:12,sec:[{t:0,x:'主題'},{t:64,x:'中段'},{t:128,x:'再現'}]});
+    const c=[2,1],d=[2,3],e=[1,0],f=[1,1],g=[1,3],a=[1,5],C=[5,3],E=[4,2],F=[4,3],G=[6,3],i0=[3,0],i2=[3,2];let mi=0;
+    const P=(t,[s,fr],d,r)=>{const n=put(t,s,fr);n.d=d;if(fr)n.lh=fr===5?4:fr===3&&s<=2?4:fr;n.rh=r},M=(t,n,d=4)=>P(t,n,d,mi++%2?'a':'m'),B=(t,n,d=8)=>P(t,n,d,'p'),I=(t,n,d=2)=>P(t,n,d,n[0]>=4?'p':'i');
+    const bar=(m,ml,bs,fill)=>{const o=m*16;ml.forEach((n,j)=>n&&M(o+j*4,n,ml[j+1]===null?8:4));bs.forEach((n,j)=>B(o+j*8,n));(fill||[]).forEach(([t,n,d])=>I(o+t,n,d))};
+    bar(0,[c,c,g,g],[C,E]);bar(1,[a,a,g,null],[F,C]);bar(2,[f,f,e,e],[F,C]);bar(3,[d,d,c,null],[G,C]);
+    for(const o of[4,6]){bar(o,[g,g,f,f],[C,F],[[4,i0,4],[12,i2,4]]);bar(o+1,[e,e,d,null],[C,G],[[4,i0,4],[12,i0,4]])}
+    bar(8,[c,c,g,g],[C,E],[2,6,10,14].map(t=>[t,i0]));bar(9,[a,a,g,null],[F,C],[[2,i2],[6,i2],[10,i0],[12,E],[14,i0]]);bar(10,[f,f,e,e],[F,C],[[2,i2],[6,i2],[10,i0],[14,i0]]);bar(11,[d,d,null,null],[G],[[2,i0],[6,i0]]);
+    [C,E,i0,c].forEach(n=>{P(184,n,8);delete score.notes[score.notes.length-1].rh});score.sm=[{t:184,v:'r'}]}
   else if(k==='canon'){const C='C G Am Em F C F G'.split(' ');Object.assign(score,{title:'卡農',credit:'帕海貝爾　C 調指彈簡化版',tempo:76,measures:13,chords:prog('C G Am Em F C F G C G Am Em F C F G C G Am Em F C F G C',8)});const M=[[[0,1,0]],[[0,2,3]],[[0,2,1]],[[0,2,0]],[[0,3,2]],[[0,3,0]],[[0,3,2]],[[0,2,0]]],V=[[[0,1,0],[4,1,3]],[[0,1,3],[2,1,1],[4,1,0],[6,2,3]],[[0,2,1],[4,1,0]],[[0,1,0],[2,2,3],[4,2,1],[6,2,0]],[[0,3,2],[4,2,1]],[[0,2,1],[2,2,0],[4,3,2],[6,3,0]],[[0,3,2],[2,2,0],[4,2,1],[6,2,3]],[[0,2,3],[2,2,1],[4,2,0],[6,1,3]]];
     for(let r=0;r<3;r++)C.forEach((c,i)=>{const t=(r*8+i)*8,sh=voicings(c)[0],root=(()=>{for(let s=5;s>=0;s--)if(sh[s]>=0)return s+1})(),mel=r<2?M[i]:V[i];for(const[o,s,f]of mel)put(t+o,s,f).d=2;put(t,root,sh[root-1]).d=2;const inn=[4,3,2].filter(s=>s!==root&&sh[s-1]>=0),pt=r===0?[[4,0]]:[[2,0],[4,1],[6,0]];for(const[o,j]of pt){const s=inn.filter(s=>!score.notes.some(n=>n.t===t&&n.s===s))[j]||inn[0];if(!score.notes.some(n=>n.t===t+o&&n.s===s)&&!(r===2&&mel.some(q=>q[0]===o)))put(t+o,s,sh[s-1]).d=r?2:4}if(!r)score.notes.forEach(n=>{if(n.t===t)n.d=4})});
     [[5,3],[4,2],[3,0],[2,1],[1,0]].forEach(([s,f])=>put(192,s,f).d=16);score.sm=[{t:192,v:'r'}];score.sec=[{t:0,x:'主題'},{t:64,x:'變奏一'},{t:128,x:'變奏二'}]}
